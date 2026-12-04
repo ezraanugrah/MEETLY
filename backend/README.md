@@ -56,6 +56,17 @@ Phase 2 adds accounts and sessions under `/v1` ([API §3–4](../docs/API_SPECIF
 | `POST /v1/auth/password/change` | user | Change the password; ends the other sessions |
 | `GET` / `PATCH` / `DELETE /v1/me` | user | Read, edit (display name, avatar URL) or delete the account |
 
+Phase 3 adds meetings ([API §5](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); joining, host controls and LiveKit follow in tasks 3.2–3.5:
+
+| Route | Auth | What it does |
+|---|---|---|
+| `POST /v1/meetings` | user | Create an instant or scheduled meeting; the caller becomes host → `201` meeting with a 10-digit `code` |
+| `GET /v1/meetings?scope=upcoming\|past&limit&cursor` | user | Meetings the user created or joined, paged |
+| `GET /v1/meetings/{id}` | user (member) | One meeting with the caller's role |
+| `PATCH /v1/meetings/{id}` | host (co-host: `options.locked` only) | Title, schedule, options, password (`null` removes it) |
+| `POST /v1/meetings/{id}/cancel` | host | Cancel an upcoming meeting |
+| `POST /v1/meetings/lookup` | user/guest | `{ code }` (spaces and dashes allowed) → `{ code, status, requiresPassword }` |
+
 Rate limits (API §10) answer `429 RATE_LIMITED` with `Retry-After`. Health and the landing page:
 
 | Route | Response |
@@ -77,11 +88,12 @@ src/
 ├─ config/env.ts          zod-validated environment
 ├─ plugins/               request id, problem-details error + 404 handlers, access-token check (requireAuth)
 ├─ lib/                   errors, logger (pino redaction), Prisma client factory, timeouts,
-│                         password hashing (argon2id), access/refresh tokens
+│                         password hashing (argon2id), access/refresh tokens, UUIDv7, language
 ├─ modules/health/        routes · schemas · service · repository
 ├─ modules/home/          GET / landing page (EN/ID) and its route
 ├─ modules/auth/          /v1/auth/*: routes · schemas · service · users and sessions repositories · Google verifier
 ├─ modules/me/            /v1/me: routes · service
+├─ modules/meetings/      /v1/meetings: routes · schemas · service · repository · meeting-code (ID generator)
 ├─ modules/rate-limit/    PostgreSQL fixed-window limiter (service · repository)
 └─ generated/prisma/      Prisma client (generated, gitignored)
 scripts/generate-jwt-key.mjs  prints a new JWT_PRIVATE_KEY
@@ -91,9 +103,10 @@ prisma/
 test/
 ├─ global-setup.ts        applies migrations to the test database
 ├─ unit/                  env, errors, request id, logger redaction, landing page, passwords, tokens,
-│                         rate limiter, Google verifier
-└─ integration/           health, landing page, users table, Vercel handler, and every auth/account
-                          flow (FR-AUTH-01…06, FR-ACC-01, guests, Google), against PostgreSQL
+│                         rate limiter, Google verifier, meeting codes and UUIDv7
+└─ integration/           health, landing page, users table, Vercel handler, every auth/account
+                          flow (FR-AUTH-01…06, FR-ACC-01, guests, Google) and every meetings rule,
+                          against PostgreSQL
 ```
 
 ## Vercel (owner's trial, 2026-12-04)

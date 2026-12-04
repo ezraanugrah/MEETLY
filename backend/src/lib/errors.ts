@@ -74,3 +74,14 @@ export class AppError extends Error {
     this.headers = options.headers ?? {};
   }
 }
+
+/** `400 VALIDATION_FAILED` for input that passed the schema but breaks a rule, e.g. a past date. */
+export function validationFailed(errors: FieldError[], location = 'body'): AppError {
+  return new AppError({
+    status: 400,
+    code: 'VALIDATION_FAILED',
+    title: 'Validation failed',
+    detail: `The request ${location} is invalid.`,
+    extensions: { errors },
+  });
+}

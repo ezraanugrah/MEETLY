@@ -53,6 +53,7 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 | `MEETING_LOCKED` | 423 | Host locked the meeting |
 | `RATE_LIMITED` | 429 | Too many requests; `Retry-After` header set, and `retryAfterSeconds` in the body |
 | `LIVEKIT_UNAVAILABLE` | 503 | Media server unreachable |
+| `SERVICE_UNAVAILABLE` | 503 | Temporary failure, e.g. no free meeting ID after 5 tries; retry after `Retry-After` |
 | `NOT_READY` | 503 | `/readyz`: a dependency (database, later LiveKit) is not reachable; `checks` lists each one |
 | `NOT_CONFIGURED` | 503 | The server's environment is invalid (e.g. `DATABASE_URL` missing on Vercel); details only in server logs |
 | `INTERNAL` | 500 | Unexpected error (details only in server logs) |
@@ -77,7 +78,8 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 // Tokens
 { "accessToken": "eyJ…", "accessTokenExpiresAt": "…", "refreshToken": "rt_…", "refreshTokenExpiresAt": "…" }
 
-// Meeting (as seen by its host; members see the same without passwordSet details)
+// Meeting (the same for every member; `host` is null while nobody is host; `myRole` is null
+// for the creator after they stopped being a member)
 { "id": "0193…", "code": "1234567890", "title": "Team Sync",
   "kind": "instant", "status": "live",
   "scheduledStartAt": null, "durationMinutes": null, "startedAt": "…", "endedAt": null,
@@ -137,7 +139,23 @@ An access token whose account was deleted answers `401 UNAUTHENTICATED` on these
 | `POST /meetings/{meetingId}/cancel` | host | — | `200 Meeting` (status `cancelled`) | `FORBIDDEN`, `MEETING_ENDED` (already live/ended) |
 | `POST /meetings/lookup` | user/guest | `{ code }` | `200 { code, status, requiresPassword }` | `MEETING_NOT_FOUND`, `RATE_LIMITED` |
 
-Title defaults: instant meetings get "Rapat {displayName}" / "{displayName}'s meeting" in the creator's language.
+Title defaults: meetings without a title get "Rapat {displayName}" / "{displayName}'s meeting" in the creator's language (`Accept-Language`).
+
+Rules (implemented in task 3.1, [ADR 026](adr/026-meetings-data-model.md)):
+- **Create.** `options` and each of its fields are optional. The defaults are waiting room on, no password, mute on entry off, screen share allowed.
+  - `password` is 4–64 characters, kept as typed and stored as argon2id. It never appears in a response.
+  - `scheduled` needs `scheduledStartAt`: ISO 8601 with a time zone, at most 1 minute in the past, at most 366 days ahead.
+  - `durationMinutes` is 5–1440. It defaults to 60 for scheduled meetings.
+  - `instant` refuses `scheduledStartAt`.
+- **Who sees a meeting** (`GET`, and the list): its creator, and members who were admitted or are host and were not removed. Anyone else gets `404 NOT_FOUND`, the same answer as for an id that does not exist.
+- **List.** `upcoming` holds upcoming and live meetings, sorted by start time ascending (an instant meeting starts at its creation). `past` holds ended and cancelled meetings, newest end first. `limit` is 1–50 (default 20). `cursor` is opaque.
+- **Change.**
+  - `PATCH` with only `scheduledStartAt`/`durationMinutes` moves an upcoming scheduled meeting; other meetings get `400`.
+  - A co-host may send only `options.locked`; any other field gets `403`.
+  - A participant gets `403`.
+  - An ended or cancelled meeting gets `410 MEETING_ENDED`.
+- **Cancel.** Works only while the status is `upcoming`. It sets `endedAt`, and pending waiting-room requests become `expired`.
+- **Lookup.** Answers for every status, including `ended` and `cancelled`. It is rate-limited (§10).
 
 ## 6. Joining
 

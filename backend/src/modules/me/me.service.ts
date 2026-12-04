@@ -58,7 +58,6 @@ export function createMeService(deps: { users: UsersRepository; now?: () => Date
           extensions: { reason: 'REAUTHENTICATION_REQUIRED' },
         });
       }
-      // Phase 3 adds: cancel upcoming meetings, anonymise the name in past ones (Database §7).
       await users.delete(user.id);
     },
   };

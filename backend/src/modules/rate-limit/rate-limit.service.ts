@@ -10,6 +10,7 @@ export interface RateLimitRule {
   windowSeconds: number;
 }
 
+const ONE_MINUTE = 60;
 const FIFTEEN_MINUTES = 15 * 60;
 const ONE_HOUR = 60 * 60;
 
@@ -24,6 +25,9 @@ export const RATE_LIMITS = {
   registerPerEmail: { name: 'register:email', limit: 10, windowSeconds: FIFTEEN_MINUTES },
   guestPerIp: { name: 'guest:ip', limit: 10, windowSeconds: ONE_HOUR },
   passwordCheckPerUser: { name: 'password:user', limit: 10, windowSeconds: FIFTEEN_MINUTES },
+  /** Per account or guest session. */
+  lookupPerSubject: { name: 'lookup:subject', limit: 30, windowSeconds: ONE_MINUTE },
+  lookupPerIp: { name: 'lookup:ip', limit: 60, windowSeconds: ONE_MINUTE },
 } as const satisfies Record<string, RateLimitRule>;
 
 export interface RateLimitHit {

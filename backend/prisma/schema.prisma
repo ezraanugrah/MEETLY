@@ -28,8 +28,10 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  identities    AuthIdentity[]
-  refreshTokens RefreshToken[]
+  identities     AuthIdentity[]
+  refreshTokens  RefreshToken[]
+  hostedMeetings Meeting[]
+  memberships    MeetingMember[]
 
   @@map("users")
 }
@@ -61,6 +63,7 @@ model GuestSession {
   expiresAt   DateTime @map("expires_at") @db.Timestamptz
 
   refreshTokens RefreshToken[]
+  memberships   MeetingMember[]
 
   @@map("guest_sessions")
 }
@@ -101,4 +104,181 @@ model RateLimitCounter {
 
   @@id([key, windowStart])
   @@map("rate_limit_counters")
+}
+
+// Meetings (Phase 3) -------------------------------------------------------
+// Partial unique indexes (one host per meeting, one membership per person, one pending
+// waiting-room request per member) and CHECK constraints are in the migration SQL only.
+
+enum MeetingStatus {
+  upcoming
+  live
+  ended
+  cancelled
+
+  @@map("meeting_status")
+}
+
+enum MeetingKind {
+  instant
+  scheduled
+
+  @@map("meeting_kind")
+}
+
+enum MemberRole {
+  host
+  cohost
+  participant
+
+  @@map("member_role")
+}
+
+enum JoinRequestStatus {
+  pending
+  admitted
+  denied
+  cancelled
+  expired
+
+  @@map("join_request_status")
+}
+
+/// A meeting. `code` is the 10-digit meeting ID people type; it is never reused.
+model Meeting {
+  id                       String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 10 digits, first digit 1–9 (CHECK constraint in the migration).
+  code                     String        @unique @db.Char(10)
+  /// The account that created the meeting (lists and account deletion). The current host is
+  /// the member with role `host`, which can change by host transfer.
+  hostUserId               String?       @map("host_user_id") @db.Uuid
+  title                    String        @db.VarChar(100)
+  kind                     MeetingKind
+  status                   MeetingStatus @default(upcoming)
+  /// Required for scheduled meetings (CHECK constraint in the migration).
+  scheduledStartAt         DateTime?     @map("scheduled_start_at") @db.Timestamptz
+  /// 5–1440 (CHECK constraint in the migration).
+  scheduledDurationMinutes Int?          @map("scheduled_duration_minutes") @db.SmallInt
+  startedAt                DateTime?     @map("started_at") @db.Timestamptz
+  /// Set when the meeting ends or is cancelled.
+  endedAt                  DateTime?     @map("ended_at") @db.Timestamptz
+  waitingRoomEnabled       Boolean       @default(true) @map("waiting_room_enabled")
+  /// argon2id hash of the meeting password; NULL = no password.
+  passwordHash             String?       @map("password_hash")
+  muteOnEntry              Boolean       @default(false) @map("mute_on_entry")
+  allowScreenShare         Boolean       @default(true) @map("allow_screen_share")
+  locked                   Boolean       @default(false)
+  /// 2–10 (CHECK constraint in the migration); also set on the LiveKit room.
+  maxParticipants          Int           @default(10) @map("max_participants") @db.SmallInt
+  /// "mtg_" + id; never the human code.
+  livekitRoomName          String        @unique @map("livekit_room_name")
+  createdAt                DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  hostUser            User?                @relation(fields: [hostUserId], references: [id], onDelete: SetNull)
+  members             MeetingMember[]
+  joinRequests        JoinRequest[]
+  participantSessions ParticipantSession[]
+  auditEvents         AuditEvent[]
+
+  @@index([hostUserId, scheduledStartAt])
+  @@map("meetings")
+}
+
+/// A person in a meeting (user or guest), created on their first join attempt.
+model MeetingMember {
+  id                String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  meetingId         String     @map("meeting_id") @db.Uuid
+  userId            String?    @map("user_id") @db.Uuid
+  guestSessionId    String?    @map("guest_session_id") @db.Uuid
+  displayName       String     @map("display_name") @db.VarChar(60)
+  role              MemberRole @default(participant)
+  /// "m_" + id; opaque, never the user id.
+  livekitIdentity   String     @map("livekit_identity")
+  /// NULL until let in (or admitted without a waiting room).
+  admittedAt        DateTime?  @map("admitted_at") @db.Timestamptz
+  /// Set when the host removes the member; blocks rejoining.
+  removedAt         DateTime?  @map("removed_at") @db.Timestamptz
+  removedByMemberId String?    @map("removed_by_member_id") @db.Uuid
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  meeting      Meeting         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestSession GuestSession?   @relation(fields: [guestSessionId], references: [id], onDelete: SetNull)
+  removedBy    MeetingMember?  @relation("MemberRemovedBy", fields: [removedByMemberId], references: [id], onDelete: NoAction)
+  removed      MeetingMember[] @relation("MemberRemovedBy")
+
+  joinRequests        JoinRequest[]        @relation("JoinRequestMember")
+  decidedJoinRequests JoinRequest[]        @relation("JoinRequestDecidedBy")
+  participantSessions ParticipantSession[]
+  auditEventsAsActor  AuditEvent[]         @relation("AuditActor")
+  auditEventsAsTarget AuditEvent[]         @relation("AuditTarget")
+
+  @@unique([meetingId, livekitIdentity])
+  @@index([userId])
+  @@map("meeting_members")
+}
+
+/// A waiting-room request. Expires 10 minutes after creation.
+model JoinRequest {
+  id                String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  meetingId         String            @map("meeting_id") @db.Uuid
+  memberId          String            @map("member_id") @db.Uuid
+  status            JoinRequestStatus @default(pending)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt         DateTime          @map("expires_at") @db.Timestamptz
+  decidedAt         DateTime?         @map("decided_at") @db.Timestamptz
+  decidedByMemberId String?           @map("decided_by_member_id") @db.Uuid
+
+  meeting   Meeting        @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  member    MeetingMember  @relation("JoinRequestMember", fields: [memberId], references: [id], onDelete: Cascade)
+  decidedBy MeetingMember? @relation("JoinRequestDecidedBy", fields: [decidedByMemberId], references: [id], onDelete: NoAction)
+
+  @@index([meetingId, status])
+  @@map("join_requests")
+}
+
+/// One LiveKit connection of a member, filled from webhooks (attendance).
+model ParticipantSession {
+  id                    String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  meetingId             String    @map("meeting_id") @db.Uuid
+  memberId              String    @map("member_id") @db.Uuid
+  livekitParticipantSid String    @unique @map("livekit_participant_sid")
+  joinedAt              DateTime  @map("joined_at") @db.Timestamptz
+  leftAt                DateTime? @map("left_at") @db.Timestamptz
+
+  meeting Meeting       @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  member  MeetingMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId])
+  @@index([memberId])
+  @@map("participant_sessions")
+}
+
+/// Host actions, kept 90 days (abuse investigation).
+model AuditEvent {
+  id             BigInt   @id @default(autoincrement())
+  meetingId      String?  @map("meeting_id") @db.Uuid
+  actorMemberId  String?  @map("actor_member_id") @db.Uuid
+  /// e.g. `participant.muted`, `participant.removed`, `meeting.ended`.
+  action         String
+  targetMemberId String?  @map("target_member_id") @db.Uuid
+  data           Json     @default("{}") @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  meeting      Meeting?       @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  actorMember  MeetingMember? @relation("AuditActor", fields: [actorMemberId], references: [id], onDelete: SetNull)
+  targetMember MeetingMember? @relation("AuditTarget", fields: [targetMemberId], references: [id], onDelete: SetNull)
+
+  @@index([meetingId, createdAt])
+  @@map("audit_events")
+}
+
+/// LiveKit webhook event ids already handled (makes webhooks idempotent); kept 7 days.
+model LivekitWebhookEvent {
+  id         String   @id
+  event      String
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz
+
+  @@map("livekit_webhook_events")
 }

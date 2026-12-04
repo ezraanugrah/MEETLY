@@ -283,6 +283,11 @@ CREATE TABLE livekit_webhook_events (           -- makes webhook handling idempo
 
 `uuidv7()` is built into PostgreSQL 18. On an older server the application generates UUIDv7 values instead.
 
+Notes from the implementation (task 3.1, [ADR 026](adr/026-meetings-data-model.md)):
+- The API generates the ids of `meetings` and `meeting_members` itself (UUIDv7). The reason: `livekit_room_name` and `livekit_identity` contain the id and are written in the same insert.
+- `meetings.host_user_id` is the account that **created** the meeting. The host **now** is the member with role `host`; a host transfer changes roles, not this column.
+- Cancelling a meeting sets `ended_at`, as ending does, so every past meeting has an end time.
+
 ## 4. Key rules enforced by the schema
 
 | Rule | Enforced by |

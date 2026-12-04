@@ -49,9 +49,15 @@ export interface UsersRepository {
     changes: { displayName?: string; avatarUrl?: string | null },
   ): Promise<UserRecord | null>;
   updatePasswordHash(id: string, passwordHash: string): Promise<void>;
-  /** Deletes the user; identities and sessions go with it (ON DELETE CASCADE). */
+  /**
+   * Deletes the user; identities and sessions go with it (ON DELETE CASCADE). Their upcoming
+   * meetings are cancelled and their name in meetings becomes "Deleted user".
+   */
   delete(id: string): Promise<boolean>;
 }
+
+/** Shown in meetings in place of a deleted account's name (docs/DATABASE.md §7). */
+export const DELETED_USER_NAME = 'Deleted user';
 
 const userInclude = { identities: { select: { provider: true } } } as const;
 
@@ -181,8 +187,27 @@ export function createUsersRepository(prisma: PrismaClient): UsersRepository {
     },
 
     async delete(id) {
-      const { count } = await prisma.user.deleteMany({ where: { id } });
-      return count > 0;
+      const now = new Date();
+      const deleted = await prisma.$transaction(async (tx) => {
+        // docs/DATABASE.md §7: upcoming meetings are cancelled (and their waiting rooms
+        // closed), the name disappears from every meeting, and past meetings lose their
+        // creator through ON DELETE SET NULL.
+        await tx.joinRequest.updateMany({
+          where: { status: 'pending', meeting: { hostUserId: id, status: 'upcoming' } },
+          data: { status: 'expired', decidedAt: now },
+        });
+        await tx.meeting.updateMany({
+          where: { hostUserId: id, status: 'upcoming' },
+          data: { status: 'cancelled', endedAt: now },
+        });
+        await tx.meetingMember.updateMany({
+          where: { userId: id },
+          data: { displayName: DELETED_USER_NAME },
+        });
+        const { count } = await tx.user.deleteMany({ where: { id } });
+        return count > 0;
+      });
+      return deleted;
     },
   };
 }

@@ -19,6 +19,9 @@ import { createHealthService } from './modules/health/health.service.js';
 import { homeRoutes } from './modules/home/home.routes.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
+import { createMeetingsRepository } from './modules/meetings/meetings.repository.js';
+import { meetingsRoutes } from './modules/meetings/meetings.routes.js';
+import { createMeetingsService } from './modules/meetings/meetings.service.js';
 import { createRateLimitRepository } from './modules/rate-limit/rate-limit.repository.js';
 import {
   createRateLimiter,
@@ -89,11 +92,18 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
   const authService = createAuthService({ users, sessions, tokens, google });
   const meService = createMeService({ users });
 
+  // Meetings (Phase 3).
+  const meetingsService = createMeetingsService({
+    meetings: createMeetingsRepository(deps.prisma),
+    users,
+  });
+
   app.register(authenticatePlugin, { tokens });
   app.register(
     async (v1) => {
       v1.register(authRoutes, { authService, rateLimiter });
       v1.register(meRoutes, { meService, rateLimiter });
+      v1.register(meetingsRoutes, { meetingsService, rateLimiter });
     },
     { prefix: '/v1' },
   );

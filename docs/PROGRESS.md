@@ -4,9 +4,9 @@ Updated after every completed task. Newest entries first in the log.
 
 | | |
 |---|---|
-| Current phase | **Phase 2 — Accounts and sessions: in progress** (Phase 1 approved by the owner on 2026-12-04) |
-| Next phase | Phase 3 — Meetings API and LiveKit (started), then Phase 6 — web app on the Mac with invite links (owner's order) |
-| App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Android app with working accounts against that API: Welcome, Sign in, Register, Home (your name), Profile, Change password, delete account; English/Indonesian everywhere. APK in `apk/`. **No meeting or video function works yet** |
+| Current phase | **Phase 3 — Meetings API and LiveKit: in progress** (Phase 2 done on my side; the phone check of 2.3 and Google sign-in 2.4 wait for the owner) |
+| Next phase | Phase 6 — web app on the Mac with invite links (owner's order), then Phase 4 — Android calls |
+| App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Meetings API in the code (create, list, change, cancel, look up by ID; tested locally, not deployed yet). Android app with working accounts against that API: Welcome, Sign in, Register, Home (your name), Profile, Change password, delete account; English/Indonesian everywhere. APK in `apk/`. **No joining or video function works yet** |
 | Last updated | 2026-12-04 |
 
 ## Status legend
@@ -19,13 +19,13 @@ Updated after every completed task. Newest entries first in the log.
 | 🔧 Implemented | Connected to the real backend/LiveKit; automated tests pass |
 | ✅ Verified | Acceptance criteria checked on real devices with the real backend and LiveKit; evidence recorded below |
 
-## Phase 3 — Meetings API and LiveKit *(next; criteria written 2026-12-04)*
+## Phase 3 — Meetings API and LiveKit *(in progress; criteria written 2026-12-04)*
 
 Acceptance criteria: [Roadmap, Phase 3](ROADMAP.md#phase-3--meetings-api-and-livekit-integration). Backend only; the Android meeting screens are Phase 4.
 
 | Task | Status | Date | Done when |
 |---|---|---|---|
-| 3.1 Meetings API | ⬜ Not started | | Create (instant and scheduled), list, get, update, cancel and lookup behave as in the [API specification](API_SPECIFICATION.md); 10-digit codes are random in 1 000 000 000–9 999 999 999 ([Database §6](DATABASE.md#6-code-generation-for-meeting-ids)) and unique (a test generates 10,000 without a duplicate); only the host may change or cancel; tests for every rule |
+| 3.1 Meetings API | 🔧 Implemented | 2026-12-04 | Create (instant and scheduled), list, get, update, cancel and lookup behave as in the [API specification](API_SPECIFICATION.md); 10-digit codes are random in 1 000 000 000–9 999 999 999 ([Database §6](DATABASE.md#6-code-generation-for-meeting-ids)) and unique (a test generates 10,000 without a duplicate); only the host may change or cancel; tests for every rule. **Result:** migration `meetings` (every meeting table, enum, CHECK constraint and partial unique index of Database §3; Prisma sees no drift); module `backend/src/modules/meetings` with the endpoints of API §5 and rate limits on lookup; account deletion now cancels the account's upcoming meetings and shows "Deleted user" as its name in meetings (Database §7). 67 new tests (201 backend tests in all): 10,000 meeting IDs allocated without a duplicate; code collision retried, 503 after 5 tries; the database refuses duplicate or bad codes, a second host and a second pending request; every permission rule (host, co-host lock only, participant 403, stranger 404, guest 403); past dates refused; list order and paging without gaps; lookup limit 429. Checked against the running local server (evidence log). Decisions in [ADR 026](adr/026-meetings-data-model.md). **Not on Vercel yet:** the live database (Neon) needs the `meetings` migration before this code reaches `main`, otherwise account deletion on the live API would fail. Waiting for the owner's OK to migrate Neon; until then the work is on branch `phase3-meetings` |
 | 3.2 Join flow | ⬜ Not started | | Every rule of the join section of the API specification (ended or cancelled meeting, lock, password with its own rate limit, waiting room requests, polling, admit/deny, rejoin reusing the membership) has a test; guests can join with a name only |
 | 3.3 `LiveKitGateway` | ⬜ Not started | | The only code that touches the LiveKit SDK; tokens have explicit grants (never `roomAdmin`), 10-minute TTL, identity `m_<memberId>`; room limits set on creation; unit tests verify the token claims; **a token from the API connects to a real LiveKit server** (local server on the Mac, checked with the `lk` CLI) |
 | 3.4 Host controls | ⬜ Not started | | Mute, mute all, remove, co-host, transfer host, lock, end for everyone; each checks the caller's role in the database and writes an audit event; authorization tests for participant, guest and non-member callers on every endpoint (FR-HOST-09) |
@@ -85,7 +85,7 @@ Columns fill in as phases progress.
 |---|---|---|---|---|
 | F-01/02 Email + Google sign-in | FR-AUTH-01…06 | 🔧 email (Google: waits for 2.4) | 🔧 (Google: waits for 2.4) | 🟡 In progress |
 | F-03 Guest access | FR-GUEST-01…02 | ⬜ | 🔧 guest sessions (join in Phase 3) | 🟡 In progress |
-| F-04/05/16 Create and join meetings, options | FR-MEET-01…06, FR-CTRL-05 | ⬜ | ⬜ | ⬜ Not started |
+| F-04/05/16 Create and join meetings, options | FR-MEET-01…06, FR-CTRL-05 | ⬜ | 🔧 create, look up, options (join: 3.2) | 🟡 In progress |
 | F-06/07/08 Real-time audio/video, controls, layouts | FR-MEDIA, FR-CTRL, FR-VIEW | ⬜ | ⬜ | ⬜ Not started |
 | F-09/10 Participants and host controls | FR-PART-01, FR-HOST-01…09 | ⬜ | ⬜ | ⬜ Not started |
 | F-11/12 Waiting room and password | FR-WAIT-01…04, FR-PASS-01…02 | ⬜ | ⬜ | ⬜ Not started |
@@ -94,7 +94,7 @@ Columns fill in as phases progress.
 | F-15 Leave / end meeting | FR-END-01…03 | ⬜ | ⬜ | ⬜ Not started |
 | F-17 Language and theme | FR-SET-01…02 | ⬜ | — | ⬜ Not started |
 | F-18 Account deletion | FR-ACC-01…02 | 🔧 FR-ACC-01 | 🔧 FR-ACC-01 | 🟡 In progress |
-| F-19/20 Schedule, upcoming, history *(Should)* | FR-MEET-07…09 | ⬜ | ⬜ | ⬜ Not started |
+| F-19/20 Schedule, upcoming, history *(Should)* | FR-MEET-07…09 | ⬜ | 🔧 schedule, cancel, upcoming and past lists | 🟡 In progress |
 | F-21 Profile and settings *(Should)* | FR-SET-03…04 | 🔧 profile (name, password, sign out); settings in Phase 7 | 🔧 `/v1/me` | 🟡 In progress |
 | F-22 Password reset *(Should)* | FR-AUTH-07 | ⬜ | ⬜ | ⬜ Not started |
 | 10-participant test | NFR-SCALE-01, TEST_PLAN §6.1 | — | — | ⬜ Not started |
@@ -128,6 +128,8 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 | Date | What | Where | Result |
 |---|---|---|---|
+| 2026-12-04 | Meetings API (task 3.1) on the running local server (`npm run dev`, PostgreSQL 18): register → create an instant meeting with a password and `Accept-Language: id` → guest looks it up typed with dashes → list → cancel → delete the test account | Owner's Intel Mac, `http://localhost:3000/v1/` | ✅ 201 with code `9188…`, title "Rapat Ezra Live", host = creator, waiting room on, `passwordSet: true` (no password in the response); lookup 200 `requiresPassword: true`; list 1 item; cancel → `cancelled` with `endedAt`; delete 204. Backend: lint, type-check, 201 tests, build, `npm audit` 0 vulnerabilities |
+| 2026-12-04 | LiveKit server built from LiveKit's official source, tag `v1.13.11` (no macOS release binary exists) | Owner's Intel Mac, Go 1.27.2 → `~/.local/bin/livekit-server` (outside the repository) | ✅ `livekit-server --version` → 1.13.11. Used for task 3.3's real-server check |
 | 2026-12-04 | GitHub Actions: Android and Backend on `01b6456` (task 2.2; runs 47290977875, 47290977817), Android on `f3e2926` (task 2.3; run 47293501463) | GitHub-hosted `ubuntu-latest` | ✅ All passed |
 | 2026-12-04 | `LiveApiSmokeTest`: the app's repositories, interceptor and token authenticator against the real backend (`npm run dev`, local PostgreSQL 18): register → rejected access token refreshed → profile → rename → wrong current password (no refresh) → change password → sign out → old password refused → sign in → wrong password on delete → delete → sign in refused | Owner's Intel Mac, `http://localhost:3000/v1/` (the throwaway account `smoke-…@example.test` deletes itself) | ✅ 1 test, 0 failures. Live Vercel API checked without creating accounts: `/readyz` 200 `database: ok`; a request body with an unknown field answers 400 (the strict-body change is deployed); unknown login 401 `INVALID_CREDENTIALS` |
 | 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test :app:exportDebugApk` with the Phase 2 screens | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass (warnings only: OkHttp 5 available, kept on 4.12 on purpose; 2 old unused catalog strings); 86 tests, 0 failures, 1 skipped (the opt-in live test). APK `apk/Meetly-0.2.0-debug.apk` (18.7 MB). Screenshots of Welcome, Sign in (with error), Register (with field errors), Home, Profile in English/light and Indonesian/dark checked by eye |

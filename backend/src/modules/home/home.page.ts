@@ -1,38 +1,11 @@
+import { LANGUAGES, type Language, pickLanguage } from '../../lib/language.js';
 import type { CheckStatus } from '../health/health.service.js';
 
-export const HOME_LANGUAGES = ['en', 'id'] as const;
-export type HomeLanguage = (typeof HOME_LANGUAGES)[number];
+export const HOME_LANGUAGES = LANGUAGES;
+export type HomeLanguage = Language;
+export { pickLanguage };
 
 export const SOURCE_URL = 'https://github.com/ezraanugrah/MEETLY';
-
-/**
- * Picks the page language: an explicit `?lang=` wins, then the first supported language in
- * `Accept-Language` (`id`, `id-ID`, `en-US`, …), then English.
- */
-export function pickLanguage(
-  acceptLanguage: string | undefined,
-  explicit: HomeLanguage | undefined,
-): HomeLanguage {
-  if (explicit) return explicit;
-  const ranked = (acceptLanguage ?? '')
-    .split(',')
-    .map((part, index) => {
-      const [tag = '', ...params] = part.trim().toLowerCase().split(';');
-      const q = params.map((p) => p.trim()).find((p) => p.startsWith('q='));
-      const quality = q === undefined ? 1 : Number(q.slice(2));
-      return {
-        primary: tag.split('-')[0] ?? '',
-        quality: Number.isNaN(quality) ? 0 : quality,
-        index,
-      };
-    })
-    .filter((entry) => entry.quality > 0)
-    .sort((a, b) => b.quality - a.quality || a.index - b.index);
-  const match = ranked.find((entry) =>
-    (HOME_LANGUAGES as readonly string[]).includes(entry.primary),
-  );
-  return (match?.primary as HomeLanguage | undefined) ?? 'en';
-}
 
 interface Strings {
   title: string;
@@ -62,7 +35,7 @@ const STRINGS: Record<HomeLanguage, Strings> = {
   en: {
     title: 'Meetly — Meet Without Limits',
     online: 'Server online',
-    intro: 'This is the Meetly server. It will run accounts and meetings for the Meetly app.',
+    intro: 'This is the Meetly server. It runs accounts and meetings for the Meetly app.',
     status: 'Status',
     api: 'API',
     running: 'Running',
@@ -71,21 +44,20 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     unreachable: 'Not reachable',
     apps: 'The app',
     android: 'Android',
-    androidState: 'In development (Phase 1 preview)',
+    androidState: 'In development: accounts work, video meetings are coming',
     laptops: 'Laptops (Windows, macOS)',
     laptopsState: 'Web app planned (Phase 6)',
     developers: 'For developers',
     healthz: 'Health check',
     readyz: 'Readiness check',
     source: 'Source code on GitHub',
-    footer: 'Phase 1 — foundations. Sign-in and meetings are not available yet.',
+    footer: 'Phase 3 — meetings API. Video calls are not available yet.',
     switchLabel: 'Language: English. Switch to Bahasa Indonesia',
   },
   id: {
     title: 'Meetly — Meet Without Limits',
     online: 'Server aktif',
-    intro:
-      'Ini server Meetly. Nantinya server ini menjalankan akun dan meeting untuk aplikasi Meetly.',
+    intro: 'Ini server Meetly. Server ini menjalankan akun dan meeting untuk aplikasi Meetly.',
     status: 'Status',
     api: 'API',
     running: 'Berjalan',
@@ -94,14 +66,14 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     unreachable: 'Tidak terjangkau',
     apps: 'Aplikasi',
     android: 'Android',
-    androidState: 'Sedang dikembangkan (pratinjau Phase 1)',
+    androidState: 'Sedang dikembangkan: akun sudah jalan, video meeting menyusul',
     laptops: 'Laptop (Windows, macOS)',
     laptopsState: 'Versi web direncanakan (Phase 6)',
     developers: 'Untuk pengembang',
     healthz: 'Cek kesehatan',
     readyz: 'Cek kesiapan',
     source: 'Kode sumber di GitHub',
-    footer: 'Phase 1 — fondasi. Login dan meeting belum tersedia.',
+    footer: 'Phase 3 — API meeting. Video call belum tersedia.',
     switchLabel: 'Bahasa: Indonesia. Ganti ke English',
   },
 };
