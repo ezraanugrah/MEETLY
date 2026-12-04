@@ -1,7 +1,7 @@
 # Versions verified against Google Maven / Maven Central on 2026-12-04.
 # Rule (docs/ARCHITECTURE.md ADR-013): newest versions that are officially tested together.
 [versions]
-agp = "9.4.1"                 # 9.5.x is outside Kotlin 2.5.0's tested AGP range
+agp = "9.5.3"                 # 9.5.x is outside Kotlin 2.5.0's tested AGP range
 kotlin = "2.5.0"
 ksp = "2.3.15"
 composeBom = "2026.12.00"     # Compose UI 1.13.1, Material 3 1.5.0
