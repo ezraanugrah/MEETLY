@@ -265,7 +265,7 @@ Host controls (implemented in task 3.4, [ADR 029](adr/029-host-controls.md)):
   - `member.role_changed` (`from`, `to`), `meeting.host_transferred`, `meeting.ended`.
   - `meeting.locked` / `meeting.unlocked`.
   - Written only when the action takes effect.
-- **Known gap:** LiveKit 1.13.11 does not revoke a removed participant's token; webhooks remove them again (task 3.5).
+- **Old tokens:** LiveKit 1.13.11 does not revoke a removed participant's token. When they connect with it, the `participant_joined` webhook removes them again (task 3.5, [ADR 030](adr/030-livekit-webhooks.md)).
 
 Waiting-room endpoints (implemented in task 3.2):
 - **Responses.**
@@ -316,6 +316,20 @@ Removal and meeting end are signalled by LiveKit's own disconnect reasons (parti
 | `participant_joined` | Insert `participant_sessions` row |
 | `participant_left`, `participant_connection_aborted` | Set `left_at`; if the host left without ending, promote a co-host (see [User Flow §6](USER_FLOW.md#leaving-as-host)) |
 | `track_published`, `track_unpublished` | Ignored in the MVP |
+
+*Implementation (task 3.5, [ADR 030](adr/030-livekit-webhooks.md)):*
+- **Answers:**
+  - `200 { "outcome": "handled" | "duplicate" }`.
+  - `401 UNAUTHENTICATED` for a missing or wrong signature.
+  - `503 LIVEKIT_UNAVAILABLE` on a server without LiveKit settings.
+  - Body limit 256 KiB.
+  - If applying an event fails, the error is answered and the event id released, so the next delivery applies it.
+- **Live:** a meeting becomes `live` (with `started_at`) on the first `participant_joined` of an admitted member, not on `room_started`, because the API creates the room before anyone connects. So `room_finished` ends only a live meeting, and only one that went live before the event.
+- **`room_started`** for an ended, cancelled or unknown meeting deletes the room.
+- **`participant_joined`** by anyone not admitted (removed, waiting, not a member) removes them at once; audit `participant.rejected` with the reason.
+- **Attendance:** `participant_connection_aborted` closes a recorded connection but creates no attendance.
+- **Host hand-over:** only on `participant_left` with reason `CLIENT_INITIATED` (the app's Leave), while the host is not connected elsewhere and a co-host is in the call. Audit `meeting.host_transferred` with reason `host_left`.
+- **Ignored:** rooms other than `mtg_<uuid>`, and participants that are not people (agents, recorders).
 
 ## 9. Health
 

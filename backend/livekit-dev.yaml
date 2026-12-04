@@ -1,0 +1,7 @@
+# Local LiveKit for development (backend/README.md): `livekit-server --dev --bind 127.0.0.1 --config livekit-dev.yaml`.
+# `--dev` supplies LiveKit's public development key (`devkey` / `secret`); never use it outside this Mac.
+# LiveKit signs every webhook with that key and posts it to the local API (ADR 030).
+webhook:
+  api_key: devkey
+  urls:
+    - http://localhost:3000/webhooks/livekit

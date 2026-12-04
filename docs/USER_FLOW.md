@@ -171,6 +171,8 @@ flowchart TD
     F --> G[Meeting continues; host role returns if the host rejoins]
 ```
 
+*Implementation (task 3.5, [ADR 030](adr/030-livekit-webhooks.md)):* "co-host present" means a co-host in the call. The hand-over happens only when the host leaves with Leave. A dropped connection, or joining on a second device, keeps the host role.
+
 ## 7. Reconnection
 
 ```mermaid

@@ -61,7 +61,7 @@
 - Resource access by id always checks membership (no IDOR): a meeting id that the caller is not a member of returns `404`, not `403`.
 - Guests are limited to meeting lookup, join, waiting-room polling, rejoin, refresh and logout.
 - LiveKit tokens follow least privilege (see [API §8](API_SPECIFICATION.md#8-livekit-integration-contract)): explicit grants, sources limited to camera and microphone (screen share only when allowed), no admin rights, opaque identities.
-- Self-hosted LiveKit does not invalidate an existing token when someone is removed, so tokens live only 10 minutes and the API refuses to issue new ones to removed members. Checked on LiveKit 1.13.11 (2026-12-04): a removed participant's token connected again, with or without `revokeTokenTs` ([ADR 029](adr/029-host-controls.md)). Task 3.5 removes such a participant again as soon as LiveKit's `participant_joined` webhook arrives.
+- Self-hosted LiveKit does not invalidate an existing token when someone is removed, so tokens live only 10 minutes and the API refuses to issue new ones to removed members. Checked on LiveKit 1.13.11 (2026-12-04): a removed participant's token connected again, with or without `revokeTokenTs` ([ADR 029](adr/029-host-controls.md)). Since task 3.5 the API removes such a participant again as soon as LiveKit's `participant_joined` webhook arrives (checked against LiveKit 1.13.11: within 3 s, [ADR 030](adr/030-livekit-webhooks.md)). LiveKit sends that webhook only for a full connection. A removed member who opens only the signalling socket gets no audio, video or data, but sees the participant list until the token expires (at most 10 minutes).
 
 ## 5. Meeting security
 
@@ -98,13 +98,13 @@
 ## 8. Backend
 
 - Every request body, query and path parameter validated with schemas; unknown fields rejected.
-- Request body size limit (e.g. 64 KB, webhook endpoint excepted).
+- Request body size limit: 64 KB (256 KB for the LiveKit webhook).
 - Parameterised queries only, through the ORM; no string-built SQL.
 - Security headers (HSTS, `X-Content-Type-Options`, no `X-Powered-By`); CORS closed (the Android app does not need it) until a web client exists.
 - Error responses never include stack traces or SQL; details go to logs with the request id.
 - Structured logs with redaction of `authorization`, `password`, `token`, `refreshToken`, `idToken`, cookies; IP addresses kept 14 days at most.
 - Database: the app connects with a least-privilege role (no DDL); migrations run with a separate role.
-- LiveKit webhooks verified by signature over the raw body; processed idempotently.
+- LiveKit webhooks verified by signature over the raw body (JWT from our API key and secret, `sha256` of the body); each event applied once; `401` without a valid signature, `503` on a server without LiveKit settings ([ADR 030](adr/030-livekit-webhooks.md)).
 - Scheduled cleanup removes expired guest sessions, refresh tokens and old audit/webhook rows (see [Database §7](DATABASE.md#7-personal-data-inventory-and-retention)).
 
 ## 9. Privacy and legal (UU PDP)

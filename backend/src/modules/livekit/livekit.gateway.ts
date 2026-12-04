@@ -59,7 +59,8 @@ export interface LiveKitGateway {
   /**
    * Disconnects the participant; nothing happens if they are not connected. LiveKit does not
    * revoke the token they hold (checked on 1.13.11, ADR 029), so until it expires they could
-   * reconnect with it: the API refuses them new tokens, and webhooks (task 3.5) remove them again.
+   * reconnect with it: the API refuses them new tokens, and the `participant_joined` webhook
+   * removes them again (ADR 030).
    */
   removeParticipant(roomName: string, identity: string): Promise<void>;
   /** Changes the given attributes (others stay); nothing happens if they are not connected. */
@@ -73,6 +74,52 @@ export interface LiveKitGateway {
   /** Resolves when the LiveKit API answers and accepts our key (readiness check). */
   ping(): Promise<void>;
 }
+
+/** A LiveKit webhook event after its signature was checked (API §8), in plain types. */
+export interface LiveKitWebhookEvent {
+  /** Unique per event: duplicate deliveries carry the same id. */
+  id: string;
+  /** `room_started`, `participant_joined`, …; events the API does not handle are recorded only. */
+  event: string;
+  /** When LiveKit created the event (whole seconds); `null` if it did not say. */
+  createdAt: Date | null;
+  room: { name: string; sid: string } | null;
+  participant: {
+    sid: string;
+    identity: string;
+    /** A person's app. False for agents, recorders (egress), ingress and phone (SIP) participants. */
+    standard: boolean;
+    /** When this connection joined the room; `null` if LiveKit did not say. */
+    joinedAt: Date | null;
+    /** On `participant_left`: they chose to leave (the app's Leave), not a drop, removal or room end. */
+    leftOnPurpose: boolean;
+    /** LiveKit's reason name, e.g. `CLIENT_INITIATED`, `PARTICIPANT_REMOVED`, `ROOM_DELETED` (logs). */
+    disconnectReason: string;
+  } | null;
+}
+
+/**
+ * Checks a webhook's signature against the raw body and returns the event. Throws `401` when
+ * the `Authorization` header is missing or does not sign this body with our API key.
+ */
+export type WebhookVerifier = (
+  rawBody: string,
+  authorization: string | undefined,
+) => Promise<LiveKitWebhookEvent>;
+
+export function invalidWebhook(cause?: unknown) {
+  return new AppError({
+    status: 401,
+    code: 'UNAUTHENTICATED',
+    detail: 'The webhook signature is invalid.',
+    cause,
+  });
+}
+
+/** Without LiveKit settings nothing can check a webhook's signature, so none is accepted. */
+export const unconfiguredWebhookVerifier: WebhookVerifier = async () => {
+  throw liveKitUnavailable('Video calls are not set up on this server yet.');
+};
 
 export function liveKitUnavailable(detail = 'The media server is not reachable.', cause?: unknown) {
   return new AppError({

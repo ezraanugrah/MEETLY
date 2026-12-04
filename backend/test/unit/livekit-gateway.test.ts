@@ -1,11 +1,13 @@
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { decodeJwt, jwtVerify } from 'jose';
+import { decodeJwt, jwtVerify, SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { LiveKitConfig } from '../../src/config/env.js';
 import type { TokenRequest } from '../../src/modules/livekit/livekit.gateway.js';
 import {
   createLiveKitGateway,
+  createLiveKitWebhookVerifier,
   TOKEN_TTL_SECONDS,
 } from '../../src/modules/livekit/livekit.sdk-gateway.js';
 
@@ -380,5 +382,108 @@ describe('LiveKit server API calls', () => {
   it('fails fast when nothing listens on the port', async () => {
     const gateway = createLiveKitGateway({ ...config, apiUrl: 'http://127.0.0.1:1' });
     await expect(gateway.listParticipants(ROOM)).rejects.toThrow();
+  });
+});
+
+describe('LiveKit webhook events', () => {
+  const verify = createLiveKitWebhookVerifier({
+    url: 'ws://localhost:7880',
+    apiUrl: 'http://localhost:7880',
+    apiKey: API_KEY,
+    apiSecret: API_SECRET,
+  });
+
+  async function receive(event: Record<string, unknown>) {
+    const body = JSON.stringify(event);
+    const sha256 = createHash('sha256').update(body).digest('base64');
+    const token = await new SignJWT({ sha256 })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(API_KEY)
+      .setExpirationTime('5m')
+      .sign(SECRET_BYTES);
+    return verify(body, token);
+  }
+
+  it('turns LiveKit JSON into plain values', async () => {
+    const event = await receive({
+      event: 'participant_left',
+      id: 'EV_1',
+      createdAt: '1796000000',
+      room: { sid: 'RM_1', name: ROOM, numParticipants: 2 },
+      participant: {
+        sid: 'PA_1',
+        identity: IDENTITY,
+        joinedAt: '1795999000',
+        joinedAtMs: '1795999000123',
+        kind: 'STANDARD',
+        disconnectReason: 'CLIENT_INITIATED',
+        someFieldFromANewerServer: true,
+      },
+      someFieldFromANewerServer: 'ignored',
+    });
+    expect(event).toEqual({
+      id: 'EV_1',
+      event: 'participant_left',
+      createdAt: new Date(1796000000 * 1000),
+      room: { name: ROOM, sid: 'RM_1' },
+      participant: {
+        sid: 'PA_1',
+        identity: IDENTITY,
+        standard: true,
+        joinedAt: new Date(1795999000123),
+        leftOnPurpose: true,
+        disconnectReason: 'CLIENT_INITIATED',
+      },
+    });
+  });
+
+  it.each([
+    ['PARTICIPANT_REMOVED', false],
+    ['ROOM_DELETED', false],
+    ['SIGNAL_CLOSE', false],
+    ['DUPLICATE_IDENTITY', false],
+    ['CLIENT_INITIATED', true],
+  ])('a leave with reason %s is on purpose: %s', async (reason, onPurpose) => {
+    const event = await receive({
+      event: 'participant_left',
+      id: 'EV_2',
+      participant: { sid: 'PA_2', identity: IDENTITY, disconnectReason: reason },
+    });
+    expect(event.participant).toMatchObject({ leftOnPurpose: onPurpose, disconnectReason: reason });
+  });
+
+  it('marks agents, recorders and phone participants as not standard', async () => {
+    for (const kind of ['AGENT', 'EGRESS', 'INGRESS', 'SIP']) {
+      const event = await receive({
+        event: 'participant_joined',
+        id: 'EV_3',
+        participant: { sid: 'PA_3', identity: 'x', kind },
+      });
+      expect(event.participant?.standard, kind).toBe(false);
+    }
+  });
+
+  it('fills what LiveKit left out with null, falling back to whole seconds for joinedAt', async () => {
+    const event = await receive({
+      event: 'participant_joined',
+      id: 'EV_4',
+      participant: { sid: 'PA_4', identity: IDENTITY, joinedAt: '1795999000' },
+    });
+    expect(event.createdAt).toBeNull();
+    expect(event.room).toBeNull();
+    expect(event.participant).toMatchObject({
+      standard: true,
+      joinedAt: new Date(1795999000 * 1000),
+      leftOnPurpose: false,
+      disconnectReason: 'UNKNOWN_REASON',
+    });
+    const roomOnly = await receive({ event: 'room_started', id: 'EV_5', room: { name: ROOM } });
+    expect(roomOnly.participant).toBeNull();
+  });
+
+  it('refuses a missing or wrong signature with 401', async () => {
+    const body = JSON.stringify({ event: 'room_started', id: 'EV_6' });
+    await expect(verify(body, undefined)).rejects.toMatchObject({ status: 401 });
+    await expect(verify(body, 'not-a-jwt')).rejects.toMatchObject({ status: 401 });
   });
 });

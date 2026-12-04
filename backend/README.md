@@ -26,8 +26,10 @@ npm run dev               # http://localhost:3000/healthz
 Without LiveKit settings the API still runs accounts and meetings; joining answers `503 LIVEKIT_UNAVAILABLE`. For calls, run a local LiveKit server (1.13.11, built from LiveKit's source because there is no macOS release binary; [ADR 028](../docs/adr/028-livekit-gateway-and-tokens.md)):
 
 ```sh
-livekit-server --dev --bind 127.0.0.1     # ws://localhost:7880, key devkey / secret secret
+livekit-server --dev --bind 127.0.0.1 --config livekit-dev.yaml   # from backend/: ws://localhost:7880, key devkey / secret secret
 ```
+
+[`livekit-dev.yaml`](livekit-dev.yaml) makes LiveKit post its webhooks to `http://localhost:3000/webhooks/livekit`. Those webhooks turn a meeting live, record attendance, send out removed members who reconnect with an old token, and hand the host role to a co-host when the host leaves ([ADR 030](../docs/adr/030-livekit-webhooks.md)). Without `--config`, calls still work, but none of that happens.
 
 Then add to `.env` (LiveKit's public development key, never for production):
 
@@ -37,7 +39,7 @@ LIVEKIT_API_KEY=devkey
 LIVEKIT_API_SECRET=secret
 ```
 
-Restart `npm run dev`; `GET /readyz` now lists `"livekit":"ok"`. `npm run smoke:livekit` checks the whole join path against the running API and LiveKit.
+Restart `npm run dev`; `GET /readyz` now lists `"livekit":"ok"`. `npm run smoke:livekit` checks the whole join path, the host controls and the webhooks against the running API and LiveKit.
 
 `HOST=0.0.0.0` (default) makes the API reachable from the Android emulator (`http://10.0.2.2:3000`) and from phones on the same Wi-Fi (`http://<Mac LAN IP>:3000`).
 
@@ -57,7 +59,7 @@ Restart `npm run dev`; `GET /readyz` now lists `"livekit":"ok"`. `npm run smoke:
 | `npm run db:migrate` | `prisma migrate dev` against `DATABASE_URL` (development only) |
 | `npm run db:deploy` | `prisma migrate deploy` (applies committed migrations; CI/production) |
 | `npm run keys:jwt` | Print a new Ed25519 `JWT_PRIVATE_KEY=…` line (one per environment; never commit it) |
-| `npm run smoke:livekit` | End-to-end check against a running API (`MEETLY_API_URL`, default `http://localhost:3000/v1`) and the LiveKit server in `.env`: throwaway accounts, host and guest tokens connect to LiveKit, rights read back from LiveKit, tampered token refused, then host controls (role badge, mute of a real track published by the `lk` CLI if installed, ask to unmute, remove, end), accounts deleted |
+| `npm run smoke:livekit` | End-to-end check against a running API (`MEETLY_API_URL`, default `http://localhost:3000/v1`) and the LiveKit server in `.env`: throwaway accounts, host and guest tokens connect to LiveKit, rights read back from LiveKit, tampered token refused, then host controls (role badge, mute of a real track published by the `lk` CLI if installed, ask to unmute, remove, end) and webhooks with `lk` (meeting turns live, a removed member who reconnects is sent out, the co-host becomes host when the host leaves), accounts deleted |
 
 ## Endpoints
 
@@ -75,7 +77,7 @@ Phase 2 adds accounts and sessions under `/v1` ([API §3–4](../docs/API_SPECIF
 | `POST /v1/auth/password/change` | user | Change the password; ends the other sessions |
 | `GET` / `PATCH` / `DELETE /v1/me` | user | Read, edit (display name, avatar URL) or delete the account |
 
-Phase 3 adds meetings, joining, LiveKit tokens and host controls ([API §5–8](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); webhooks follow in task 3.5:
+Phase 3 adds meetings, joining, LiveKit tokens, host controls and LiveKit webhooks ([API §5–8](../docs/API_SPECIFICATION.md#5-meeting-endpoints)):
 
 | Route | Auth | What it does |
 |---|---|---|
@@ -98,6 +100,7 @@ Phase 3 adds meetings, joining, LiveKit tokens and host controls ([API §5–8](
 | `PATCH /v1/meetings/{id}/members/{memberId}` | host | `{ role: "cohost" \| "participant" }` (guests cannot be co-host) |
 | `POST /v1/meetings/{id}/transfer-host` | host | `{ memberId }` → caller becomes co-host |
 | `POST /v1/meetings/{id}/end` | host | End for everyone: status `ended`, LiveKit room deleted → `204` |
+| `POST /webhooks/livekit` | LiveKit's signature | Room and participant events (`application/webhook+json`, signed with the API key) → `200 { outcome }`; `401` unsigned, `503` without LiveKit settings |
 
 Host controls act only on people ranked below the caller (host > co-host > participant) and write audit events ([ADR 029](../docs/adr/029-host-controls.md)). LiveKit credentials (task 3.3): a token for identity `m_<memberId>` with explicit grants and a 10-minute lifetime ([API §8](../docs/API_SPECIFICATION.md#8-livekit-integration-contract)). On a server without LiveKit settings (Vercel today), everything that would hand out credentials answers `503 LIVEKIT_UNAVAILABLE`; the waiting room works without it.
 
@@ -129,13 +132,15 @@ src/
 ├─ modules/me/            /v1/me: routes · service
 ├─ modules/meetings/      /v1/meetings: meetings, joining, the waiting room and host controls (routes ·
 │                         schemas · services · repositories · staff guard · meeting-code ID generator ·
-│                         lobby notices)
+│                         lobby notices); /webhooks/livekit and the room events it applies
 ├─ modules/livekit/       LiveKitGateway interface and its SDK implementation (the only code that
-│                         imports livekit-server-sdk: rooms, participants, tokens, data, ping)
+│                         imports livekit-server-sdk: rooms, participants, tokens, data, ping,
+│                         webhook signatures)
 ├─ modules/rate-limit/    PostgreSQL fixed-window limiter (service · repository)
 └─ generated/prisma/      Prisma client (generated, gitignored)
 scripts/generate-jwt-key.mjs  prints a new JWT_PRIVATE_KEY
-scripts/livekit-smoke.ts      end-to-end join check against a real LiveKit server (npm run smoke:livekit)
+scripts/livekit-smoke.ts      end-to-end check against a real LiveKit server (npm run smoke:livekit)
+livekit-dev.yaml              local LiveKit config: webhooks to the local API (development key only)
 prisma/
 ├─ schema.prisma          models (camelCase fields mapped to snake_case columns)
 └─ migrations/            SQL migrations (committed, reviewed)

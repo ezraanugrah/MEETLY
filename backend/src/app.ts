@@ -20,8 +20,12 @@ import { homeRoutes } from './modules/home/home.routes.js';
 import {
   createUnconfiguredLiveKitGateway,
   type LiveKitGateway,
+  unconfiguredWebhookVerifier,
 } from './modules/livekit/livekit.gateway.js';
-import { createLiveKitGateway } from './modules/livekit/livekit.sdk-gateway.js';
+import {
+  createLiveKitGateway,
+  createLiveKitWebhookVerifier,
+} from './modules/livekit/livekit.sdk-gateway.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
 import { hostControlsRoutes } from './modules/meetings/host-controls.routes.js';
@@ -29,12 +33,15 @@ import { createHostControlsService } from './modules/meetings/host-controls.serv
 import { joinRoutes } from './modules/meetings/join.routes.js';
 import { createJoinService } from './modules/meetings/join.service.js';
 import { createJoinRequestsRepository } from './modules/meetings/join-requests.repository.js';
+import { liveKitWebhookRoutes } from './modules/meetings/livekit-webhook.routes.js';
 import { createLobbyService } from './modules/meetings/lobby.service.js';
 import { createLobbyNotifier } from './modules/meetings/lobby-notifier.js';
 import { createMeetingsRepository } from './modules/meetings/meetings.repository.js';
 import { meetingsRoutes } from './modules/meetings/meetings.routes.js';
 import { createMeetingsService } from './modules/meetings/meetings.service.js';
 import { createMembersRepository } from './modules/meetings/members.repository.js';
+import { createRoomEventsRepository } from './modules/meetings/room-events.repository.js';
+import { createRoomEventsService } from './modules/meetings/room-events.service.js';
 import { createRateLimitRepository } from './modules/rate-limit/rate-limit.repository.js';
 import {
   createRateLimiter,
@@ -151,6 +158,19 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
     rateLimiter,
     onLiveKitError: (error, context) => app.log.warn({ err: error }, `${context} failed`),
   });
+
+  // LiveKit webhooks (ADR 030): signed with the API secret from config.liveKit.
+  const roomEvents = createRoomEventsService({
+    roomEvents: createRoomEventsRepository(deps.prisma),
+    meetings,
+    members,
+    liveKit,
+    onLiveKitError: (error, context) => app.log.warn({ err: error }, `${context} failed`),
+  });
+  const verifyWebhook = config.liveKit
+    ? createLiveKitWebhookVerifier(config.liveKit)
+    : unconfiguredWebhookVerifier;
+  app.register(liveKitWebhookRoutes, { verifyWebhook, roomEvents });
 
   app.register(authenticatePlugin, { tokens });
   app.register(

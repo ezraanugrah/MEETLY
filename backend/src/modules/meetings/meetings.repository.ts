@@ -102,6 +102,8 @@ export interface MeetingsRepository {
   ): Promise<{ meeting: MeetingRecord; host: MemberRecord }>;
   findById(id: string): Promise<MeetingRecord | null>;
   findByCode(code: string): Promise<MeetingRecord | null>;
+  /** The meeting whose LiveKit room this is (`mtg_<id>`). */
+  findByRoomName(roomName: string): Promise<MeetingRecord | null>;
   findMemberForUser(meetingId: string, userId: string): Promise<MemberRecord | null>;
   findMemberForGuest(meetingId: string, guestSessionId: string): Promise<MemberRecord | null>;
   findMemberById(memberId: string): Promise<MemberRecord | null>;
@@ -240,6 +242,14 @@ export function createMeetingsRepository(prisma: PrismaClient): MeetingsReposito
 
     async findByCode(code) {
       const row = await prisma.meeting.findUnique({ where: { code }, include: meetingInclude });
+      return row ? toMeeting(row) : null;
+    },
+
+    async findByRoomName(roomName) {
+      const row = await prisma.meeting.findUnique({
+        where: { livekitRoomName: roomName },
+        include: meetingInclude,
+      });
       return row ? toMeeting(row) : null;
     },
 

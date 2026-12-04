@@ -14,6 +14,11 @@
  * Then the host controls (task 3.4): role change, mute, ask to unmute, remove, end. To have a
  * real track to mute, the `lk` CLI (if installed) joins as one member's identity and publishes
  * its built-in demo video. At the end the accounts are deleted.
+ *
+ * Webhooks (task 3.5) need LiveKit to post them to this API (`livekit-dev.yaml`). LiveKit sends
+ * `participant_joined` only for a full connection (media up), so these checks use `lk` too: the
+ * meeting turns live, a removed member who connects again is sent out, and a co-host becomes host
+ * when the host leaves with the app's Leave (lk exits cleanly on SIGINT: `CLIENT_INITIATED`).
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -132,6 +137,23 @@ async function participant(roomName: string, identity: string) {
   return participants.find((candidate) => candidate.identity === identity);
 }
 
+/** `lk room join` as `identity` (its own token, signed with the same key), output collected. */
+function lkJoin(roomName: string, identity: string, publish: boolean) {
+  const output: string[] = [];
+  const child = spawn(
+    'lk',
+    ['room', 'join', '--identity', identity, ...(publish ? ['--publish-demo'] : []), roomName],
+    { env: { ...process.env, LK_NO_SKILLS_PROMPT: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  child.stdout?.on('data', (chunk) => output.push(String(chunk)));
+  child.stderr?.on('data', (chunk) => output.push(String(chunk)));
+  const exited = new Promise<void>((resolve) => child.on('exit', () => resolve()));
+  const text = () => output.join('');
+  const connected = () =>
+    until(async () => (text().includes('connected to room') ? true : undefined), 15_000);
+  return { child, text, exited, connected };
+}
+
 async function main(): Promise<void> {
   console.log(`Meetly API ${API}, LiveKit ${LIVEKIT_URL}`);
   const email = `smoke-${randomBytes(4).toString('hex')}@example.test`;
@@ -141,6 +163,7 @@ async function main(): Promise<void> {
   let memberToken: string | undefined;
   const memberPassword = `smoke ${randomBytes(12).toString('hex')}`;
   let publisher: ReturnType<typeof spawn> | undefined;
+  const lkClients: ReturnType<typeof lkJoin>[] = [];
 
   try {
     hostToken = await step('register a throwaway host account', async () => {
@@ -430,6 +453,19 @@ async function main(): Promise<void> {
           check(muted?.muted === true, 'LiveKit reports the track muted', muted);
         },
       );
+
+      await step('webhook: the meeting is live once someone is fully connected', async () => {
+        const live = await until(async () => {
+          const body = expectStatus(
+            await api('GET', `/meetings/${meeting.id}`, { token: hostToken }),
+            200,
+            'meeting',
+          );
+          return body.status === 'live' ? body : undefined;
+        }, 5_000);
+        check(live, 'status live (from participant_joined)');
+        check(live.startedAt, 'startedAt set', live);
+      });
     }
 
     await step('host asks the guest to unmute (a prompt only)', async () => {
@@ -464,28 +500,76 @@ async function main(): Promise<void> {
       );
     });
 
-    {
-      // Known gap, reported but not counted as a passed check.
-      // LiveKit 1.13.11 does not revoke it (ADR 029). Task 3.5 removes such a member again when
-      // the participant_joined webhook arrives; until then this records the gap.
-      const socket = await connect(guest.livekit.url, guest.livekit.token).catch(() => undefined);
-      if (socket) {
-        console.log(
-          "  ! known gap: the removed guest's old token still connects until it expires (task 3.5)",
-        );
-        socket.close();
-        await rooms.removeParticipant(roomName, guest.member.livekitIdentity).catch(() => {});
-      } else {
-        console.log("  ✓ the removed guest's old token is refused (this LiveKit revokes it)");
-      }
+    let promoted = false;
+    if (camera) {
+      await step(
+        'webhook: a removed member who connects again is sent out at once (ADR 029 gap)',
+        async () => {
+          // LiveKit 1.13.11 still accepts the token the guest holds (ADR 029). `lk` stands in for
+          // it: a token for the same identity, signed with the same key, and a full connection.
+          const comeback = lkJoin(roomName, guest.member.livekitIdentity, true);
+          lkClients.push(comeback);
+          check(
+            await comeback.connected(),
+            'LiveKit lets the removed identity in',
+            comeback.text(),
+          );
+          check(await gone(guest.member.livekitIdentity), 'the API removes it again within 3 s');
+          await new Promise((resolve) => setTimeout(resolve, 1_000));
+          check(!(await participant(roomName, guest.member.livekitIdentity)), 'and it stays out');
+        },
+      );
+
+      await step(
+        'webhook: the host leaves with Leave; the co-host in the call becomes host',
+        async () => {
+          expectStatus(
+            await api('PATCH', `/meetings/${meeting.id}/members/${member.id}`, {
+              token: hostToken,
+              body: { role: 'cohost' },
+            }),
+            200,
+            'make co-host',
+          );
+          // The host's app: a full connection that takes over the host's identity, then leaves.
+          const hostApp = lkJoin(roomName, host.member.livekitIdentity, false);
+          lkClients.push(hostApp);
+          check(await hostApp.connected(), 'the host is connected', hostApp.text());
+          await new Promise((resolve) => setTimeout(resolve, 1_000));
+          hostApp.child.kill('SIGINT');
+          await hostApp.exited;
+          const roles = await until(async () => {
+            const body = expectStatus(
+              await api('GET', `/meetings/${meeting.id}/members`, { token: memberToken }),
+              200,
+              'members',
+            );
+            const items = body.items as { id: string; role: string }[];
+            const role = (id: string) => items.find((item) => item.id === id)?.role;
+            return role(member.id) === 'host'
+              ? { member: role(member.id), host: role(host.member.id) }
+              : undefined;
+          }, 5_000);
+          check(roles, 'the co-host became host');
+          check(roles.host === 'cohost', 'the old host is co-host', roles);
+          const info = await participant(roomName, member.livekitIdentity);
+          check(info?.attributes.role === 'host', 'LiveKit attribute role=host', info?.attributes);
+          promoted = true;
+        },
+      );
+    } else {
+      console.log('  - skipped the webhook checks: the `lk` CLI is not installed');
     }
 
     await step(
       'host ends the meeting: everyone disconnected, room deleted, no more joins',
       async () => {
-        check(await participant(roomName, host.member.livekitIdentity), 'host is in the room');
+        const [endToken, endIdentity, lateToken] = promoted
+          ? [memberToken, member.livekitIdentity, hostToken]
+          : [hostToken, host.member.livekitIdentity, memberToken];
+        check(await participant(roomName, endIdentity), 'host is in the room');
         expectStatus(
-          await api('POST', `/meetings/${meeting.id}/end`, { token: hostToken }),
+          await api('POST', `/meetings/${meeting.id}/end`, { token: endToken }),
           204,
           'end',
         );
@@ -496,7 +580,7 @@ async function main(): Promise<void> {
           left.map((room) => room.name),
         );
         const late = await api('POST', '/meetings/join', {
-          token: memberToken,
+          token: lateToken,
           body: { code: meeting.code },
         });
         check(late.status === 410 && late.body.code === 'MEETING_ENDED', 'joining refused', late);
@@ -504,6 +588,7 @@ async function main(): Promise<void> {
     );
   } finally {
     publisher?.kill();
+    for (const client of lkClients) client.child.kill();
     for (const socket of sockets) socket.close();
     if (memberToken) {
       await api('DELETE', '/me', { token: memberToken, body: { password: memberPassword } });

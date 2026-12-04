@@ -60,7 +60,7 @@ What protects the meeting today:
 - The API refuses removed members any new token (`403 REMOVED_FROM_MEETING`).
 - Tokens live 10 minutes.
 
-Task 3.5 closes the gap. When the `participant_joined` webhook reports a member who was removed (or is not admitted), the API removes them again at once. Until then, `npm run smoke:livekit` prints the gap as a warning; it does not count as a passed check.
+Task 3.5 closed the gap for full connections ([ADR 030](030-livekit-webhooks.md)). When the `participant_joined` webhook reports a member who was removed (or is not admitted), the API removes them again at once. `npm run smoke:livekit` checks it against the real server (removed again within 3 s). A connection that opens only the signalling socket gets no `participant_joined`; ADR 030 describes what it can still see.
 
 ## How it was checked
 

@@ -29,7 +29,7 @@
 |---|---|---|---|
 | Backend unit | Services: rules for join, waiting room, roles, codes, tokens, password policy | Vitest with fake repositories, fake `LiveKitGateway`, fake clock | Every commit (CI) |
 | Backend integration | HTTP → service → PostgreSQL; webhook handling | Vitest + supertest; PostgreSQL via Testcontainers in CI, local PostgreSQL 18 (Postgres.app) on the Mac | Every commit (CI) |
-| LiveKit integration | Tokens actually connect; mute/remove/data/delete room work | Local `livekit-server --dev` + `npm run smoke:livekit` (connects with the API's own tokens and reads LiveKit's participant list) + `lk` CLI participants | Phase 3 onward, before merging LiveKit changes |
+| LiveKit integration | Tokens actually connect; mute/remove/data/delete room work; webhooks arrive signed and drive status, attendance, re-removal and host hand-over | Local `livekit-server --dev --config livekit-dev.yaml` + `npm run smoke:livekit` (connects with the API's own tokens and reads LiveKit's participant list) + `lk` CLI participants (full connections: LiveKit sends `participant_joined` only once media is up) | Phase 3 onward, before merging LiveKit changes |
 | Contract | Implementation matches `openapi.yaml`; Android DTOs match the API | Schema validation of responses in tests; shared example payloads | Every commit |
 | Android unit | Use cases, ViewModels (state transitions), mappers, error mapping | JUnit 4, kotlinx-coroutines-test, Turbine, MockK, OkHttp MockWebServer | Every commit |
 | Android UI | Screens and components render each state; buttons call the right intents; both themes and languages | Compose UI test with fakes | Every commit (Robolectric or emulator in CI where practical) |

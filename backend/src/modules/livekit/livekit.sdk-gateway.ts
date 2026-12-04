@@ -6,9 +6,18 @@ import {
   TrackSource,
   TwirpError,
   type VideoGrant,
+  type WebhookEvent,
+  WebhookReceiver,
 } from 'livekit-server-sdk';
 import type { LiveKitConfig } from '../../config/env.js';
-import type { LiveKitGateway, MuteSource, TokenRequest } from './livekit.gateway.js';
+import {
+  invalidWebhook,
+  type LiveKitGateway,
+  type LiveKitWebhookEvent,
+  type MuteSource,
+  type TokenRequest,
+  type WebhookVerifier,
+} from './livekit.gateway.js';
 
 /** Tokens are only needed to connect; LiveKit refreshes them for connected participants (API §8). */
 export const TOKEN_TTL_SECONDS = 10 * 60;
@@ -165,5 +174,78 @@ export function createLiveKitGateway(
       // Any authenticated call proves the server answers and accepts our key.
       await rooms.listRooms(['meetly-readiness-check']);
     },
+  };
+}
+
+/**
+ * `livekit.DisconnectReason` values (`@livekit/protocol`, not re-exported by the SDK). LiveKit
+ * sends the names in webhook JSON; the SDK turns them into these numbers.
+ */
+const DISCONNECT_REASONS = [
+  'UNKNOWN_REASON',
+  'CLIENT_INITIATED',
+  'DUPLICATE_IDENTITY',
+  'SERVER_SHUTDOWN',
+  'PARTICIPANT_REMOVED',
+  'ROOM_DELETED',
+  'STATE_MISMATCH',
+  'JOIN_FAILURE',
+  'MIGRATION',
+  'SIGNAL_CLOSE',
+  'ROOM_CLOSED',
+  'USER_UNAVAILABLE',
+  'USER_REJECTED',
+  'SIP_TRUNK_FAILURE',
+  'CONNECTION_TIMEOUT',
+  'MEDIA_FAILURE',
+  'AGENT_ERROR',
+] as const;
+
+/** `livekit.ParticipantInfo.Kind.STANDARD`: a person's app (not an agent, egress, ingress or SIP). */
+const STANDARD_KIND = 0;
+
+const fromSeconds = (seconds: bigint) => (seconds > 0n ? new Date(Number(seconds) * 1000) : null);
+
+function toWebhookEvent(event: WebhookEvent): LiveKitWebhookEvent {
+  const { room, participant } = event;
+  const reason = participant
+    ? (DISCONNECT_REASONS[participant.disconnectReason] ?? `REASON_${participant.disconnectReason}`)
+    : '';
+  return {
+    id: event.id,
+    event: event.event,
+    createdAt: fromSeconds(event.createdAt),
+    room: room ? { name: room.name, sid: room.sid } : null,
+    participant: participant
+      ? {
+          sid: participant.sid,
+          identity: participant.identity,
+          standard: participant.kind === STANDARD_KIND,
+          joinedAt:
+            participant.joinedAtMs > 0n
+              ? new Date(Number(participant.joinedAtMs))
+              : fromSeconds(participant.joinedAt),
+          leftOnPurpose: reason === 'CLIENT_INITIATED',
+          disconnectReason: reason,
+        }
+      : null,
+  };
+}
+
+/**
+ * Checks LiveKit webhooks (API §8): the `Authorization` header is a JWT signed with our API
+ * secret, issued for our API key, whose `sha256` claim is the hash of the raw body.
+ */
+export function createLiveKitWebhookVerifier(config: LiveKitConfig): WebhookVerifier {
+  const receiver = new WebhookReceiver(config.apiKey, config.apiSecret);
+  return async (rawBody, authorization) => {
+    if (!authorization) throw invalidWebhook();
+    let event: WebhookEvent;
+    try {
+      event = await receiver.receive(rawBody, authorization);
+    } catch (error) {
+      throw invalidWebhook(error);
+    }
+    return toWebhookEvent(event);
   };
 }
