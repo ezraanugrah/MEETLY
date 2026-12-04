@@ -1,0 +1,32 @@
+// Meetly database schema. Reference DDL: docs/DATABASE.md §3.
+// Prisma cannot express PostgreSQL extensions or CHECK constraints; those are
+// written by hand in the migration SQL (see prisma/migrations/*/migration.sql).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Registered account. Guests live in `guest_sessions` (Phase 2).
+model User {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Case-insensitive (citext) and unique.
+  email           String    @unique @db.Citext
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
+  /// argon2id hash; NULL when the account only uses Google sign-in.
+  passwordHash    String?   @map("password_hash")
+  /// 1–60 characters after trimming (CHECK constraint in the migration).
+  displayName     String    @map("display_name") @db.VarChar(60)
+  avatarUrl       String?   @map("avatar_url")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("users")
+}

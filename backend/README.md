@@ -1,0 +1,93 @@
+# Meetly backend
+
+Fastify + TypeScript + Prisma 7 + PostgreSQL 18 API for Meetly. Architecture: [`docs/ARCHITECTURE.md` §6](../docs/ARCHITECTURE.md#6-backend-architecture); API conventions: [`docs/API_SPECIFICATION.md`](../docs/API_SPECIFICATION.md).
+
+## Requirements
+
+- Node.js **26.14.x** (`node -v`; `package.json` `engines` allows `>=26.14 <27`) and npm 11.
+- PostgreSQL **18** on `localhost:5432` with two databases: `meetly_dev` and `meetly_test`
+  (`createdb meetly_dev && createdb meetly_test`).
+
+## Setup
+
+```sh
+cd backend
+npm ci                    # exact versions from package-lock.json
+cp .env.example .env      # then set DATABASE_URL / TEST_DATABASE_URL for your machine
+npm run db:deploy         # apply migrations to the development database
+npm run dev               # http://localhost:3000/healthz
+```
+
+`.env` is loaded with Node's built-in `--env-file-if-exists=.env` (no dotenv). Variables already set in the shell win over `.env`. The server validates the environment at start-up and exits with a list of invalid variables; every variable is documented in [`.env.example`](.env.example).
+
+`HOST=0.0.0.0` (default) makes the API reachable from the Android emulator (`http://10.0.2.2:3000`) and from phones on the same Wi-Fi (`http://<Mac LAN IP>:3000`).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Generate the Prisma client, then run `src/server.ts` with `tsx watch` (restarts on change) |
+| `npm run build` | Generate the Prisma client, then compile to `dist/` with `tsc -p tsconfig.build.json` |
+| `npm start` | Run the compiled server (`dist/server.js`) |
+| `npm run typecheck` | Generate the Prisma client, then `tsc --noEmit` (strict) |
+| `npm run lint` | Biome: lint + formatting + import order check (fails on any issue) |
+| `npm run format` | Biome: apply formatting and safe fixes |
+| `npm test` | Generate the Prisma client, apply migrations to `TEST_DATABASE_URL`, run Vitest (unit + integration) |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run db:generate` | `prisma generate` → `src/generated/prisma` (gitignored, never committed) |
+| `npm run db:migrate` | `prisma migrate dev` against `DATABASE_URL` (development only) |
+| `npm run db:deploy` | `prisma migrate deploy` (applies committed migrations; CI/production) |
+
+## Endpoints (Phase 1)
+
+| Route | Response |
+|---|---|
+| `GET /healthz` | `200 {"status":"ok"}` — process is alive |
+| `GET /readyz` | `200 {"status":"ready","checks":{"database":"ok"}}`, or `503` problem+json with `code: "NOT_READY"` and `checks` |
+
+Every response carries `X-Request-Id` (a well-formed incoming value is reused, otherwise a UUID is generated). Errors are RFC 9457 `application/problem+json` with `type`, `title`, `status`, `code`, `detail`, `requestId` (and `errors[]` for `VALIDATION_FAILED`). Unexpected errors return a generic `500 INTERNAL`; details only go to the logs.
+
+## Layout
+
+```
+src/
+├─ server.ts              start-up, graceful shutdown (SIGINT/SIGTERM)
+├─ app.ts                 buildApp(config, deps): Fastify instance (tests inject their own deps)
+├─ config/env.ts          zod-validated environment
+├─ plugins/               request id, problem-details error + 404 handlers
+├─ lib/                   errors, logger (pino redaction), Prisma client factory, timeouts
+├─ modules/health/        routes · schemas · service · repository
+└─ generated/prisma/      Prisma client (generated, gitignored)
+prisma/
+├─ schema.prisma          models (camelCase fields mapped to snake_case columns)
+└─ migrations/            SQL migrations (committed, reviewed)
+test/
+├─ global-setup.ts        applies migrations to the test database
+├─ unit/                  env, errors, request id, logger redaction
+└─ integration/           health endpoints and the users table, against PostgreSQL
+```
+
+## Database and migrations
+
+- Prisma **7.10.1**, pinned exactly. Do not follow the CLI's "update available" banner: npm's `latest` tag for `prisma` points to an 8.0 release candidate.
+- Prisma 7 reads its settings from [`prisma.config.ts`](prisma.config.ts) and connects through the `@prisma/adapter-pg` driver adapter.
+- Prisma cannot express PostgreSQL extensions or `CHECK` constraints. For such changes, create the migration with
+  `npm run db:migrate -- --create-only --name <name>`, edit the SQL, then run `npm run db:migrate` to apply it.
+- Check that migrations, schema and database agree (all should print "No difference detected"):
+
+  ```sh
+  node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate diff \
+    --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+  ```
+
+  `--from-migrations` / `--to-migrations` diffs also need a shadow database (`SHADOW_DATABASE_URL`). Use a dedicated database for it, not `meetly_test`: Prisma resets the shadow database.
+
+## Tests
+
+`npm test` runs unit tests and integration tests that use `app.inject()` against the real PostgreSQL database in `TEST_DATABASE_URL`. The global setup refuses to run unless the database name ends in `_test`. Locally the tests use your Homebrew/Postgres.app PostgreSQL; CI uses a PostgreSQL service (Testcontainers needs Docker and is CI-only).
+
+## Dependency notes
+
+- Exact versions only (no `^`/`~`); `package-lock.json` is committed.
+- `overrides.effect = 3.22.6`: `@prisma/config` 7.10.1 pins `effect@3.20.0`, which has a high-severity advisory (GHSA-7589-6fvf-x4pw, fixed after 3.22.0). Remove the override when a Prisma 7.x release ships a fixed version.
+- `allowScripts` (npm 11 blocks dependency install scripts by default): only `@prisma/engines@7.10.1` may run its postinstall (downloads the Prisma schema engine used by `migrate`). `prisma` (Node version check), `esbuild` and `fsevents` (prebuilt binaries already installed) are denied. Re-review with `npm install-scripts ls` after upgrades.

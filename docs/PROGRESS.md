@@ -4,9 +4,9 @@ Updated after every completed task. Newest entries first in the log.
 
 | | |
 |---|---|
-| Current phase | **Phase 0 — Planning: complete, waiting for owner approval** |
-| Next phase | Phase 1 — Foundations (starts only after approval) |
-| App code | None yet |
+| Current phase | **Phase 1 — Foundations: in progress** (Phase 0 approved by the owner on 2026-12-04) |
+| Next phase | Phase 2 — Accounts (starts only after the owner approves Phase 1) |
+| App code | Backend skeleton (health endpoints, `users` table); Android skeleton in progress |
 | Last updated | 2026-12-04 |
 
 ## Status legend
@@ -19,6 +19,20 @@ Updated after every completed task. Newest entries first in the log.
 | 🔧 Implemented | Connected to the real backend/LiveKit; automated tests pass |
 | ✅ Verified | Acceptance criteria checked on real devices with the real backend and LiveKit; evidence recorded below |
 
+## Phase 1 — Foundations
+
+Acceptance criteria: [Roadmap, Phase 1](ROADMAP.md#phase-1--foundations).
+
+| Task | Status | Date | Notes |
+|---|---|---|---|
+| 1.1 Development machine | ✅ Done | 2026-12-04 | Owner approved the installs. Official vendor builds (Homebrew on this Intel Mac builds from source): Temurin JDK 21.0.13 (user-level), Android Studio + SDK platform API 37.2, Node 26.14.0 LTS (`~/.local`), PostgreSQL 18.7 (Postgres.app), `lk` CLI 2.20.2. The LiveKit **server** has no macOS release binary: it is set up in Phase 3 (built from source or LiveKit Cloud Build, free) |
+| 1.2 Android project skeleton | 🟡 In progress | | `build-logic` convention plugins, version catalog, Gradle 9.8.1 wrapper (checksum-verified), `:core:model` with `MeetingCode` (6 unit tests pass) |
+| 1.3 Design system | 🟡 In progress | | Tokens, Plus Jakarta Sans, Material Symbols, components, Design Catalog, EN/ID strings |
+| 1.4 Static Splash, Login, Home | ⬜ Not started | | Will be 🎭 Mock UI, labelled on screen |
+| 1.5 Backend skeleton | 🔧 Implemented | 2026-12-04 | Fastify 5 + zod-validated config, problem-details errors, request ids, `/healthz` + `/readyz`, Prisma 7 with the first migration (`users`), Vitest. Checked locally: `npm ci`, `typecheck`, `lint`, `npm test` (62 tests, real PostgreSQL 18), `npm audit` (0 vulnerabilities). See [backend/README.md](../backend/README.md) |
+| 1.6 CI (GitHub Actions) | ⬜ Not started | | |
+| 1.7 Repository hygiene | ⬜ Not started | | `.gitignore` and `.env.example` exist; Dependabot, branch protection (owner) and licence (owner) pending |
+
 ## Phase 0 — Planning
 
 | Task | Status | Date | Notes |
@@ -29,7 +43,7 @@ Updated after every completed task. Newest entries first in the log.
 | Evaluate LiveKit Cloud vs self-hosted, costs | ✅ Done | 2026-12-04 | [Architecture §8](ARCHITECTURE.md#8-media-infrastructure-livekit-cloud-vs-self-hosted) |
 | Analyse the UI reference image | ✅ Done | 2026-12-04 | [Design System §1](DESIGN_SYSTEM.md#1-analysis-of-the-reference) |
 | Write PRD, SRS, Architecture, Database, API, Design System, User Flow, Security, Test Plan, Roadmap, Progress, README, CLAUDE.md | ✅ Done | 2026-12-04 | All 13 files in the repository |
-| Owner review and approval of Phase 0 | ⬜ Not started | | Includes the open questions in [PRD §10](PRD.md#10-open-questions-for-the-owner) |
+| Owner review and approval of Phase 0 | ✅ Done | 2026-12-04 | Approved with the proposed defaults (10-digit ID, `io.github.ezraanugrah.meetly`, language follows the phone, Phase 1 installs) |
 
 ## MVP feature status
 
@@ -57,18 +71,21 @@ Nothing below has been built yet. Columns fill in as phases progress.
 
 | # | Decision | Proposed |
 |---|---|---|
-| 1 | Approve Phase 0 | — |
-| 2 | Meeting ID format | 10 digits (`123 456 7890`) |
-| 3 | Android application ID | `io.github.ezraanugrah.meetly` |
-| 4 | Default language | Follow phone; Indonesian otherwise |
 | 5 | Test phones available | Needed by Phase 4 |
-| 6 | Installs on the Mac in Phase 1 (JDK 21, Android Studio, API 37 platform, Node update, PostgreSQL 18, LiveKit server + CLI) | Yes, all free |
-| 7 | LiveKit for development | Local dev server, then LiveKit Cloud Build (free) |
 | 8 | Repository licence | Owner's choice (none yet = all rights reserved) |
+| 9 | Laptop support (owner asked on 2026-12-04 for Windows and Mac laptops too) | A browser web app for laptops on the same backend and LiveKit; see [Roadmap](ROADMAP.md) |
+
+Answered: 1 Phase 0 approved · 2 meeting ID 10 digits · 3 `io.github.ezraanugrah.meetly` · 4 language follows the phone · 6 Phase 1 installs approved · 7 local LiveKit first, then Cloud Build (free).
 
 ## Pinned versions
 
-Filled in during Phase 1 task 1.2 after the first clean build.
+Exact versions are pinned in `android/gradle/libs.versions.toml` and `backend/package-lock.json`; this table lists the main ones.
+
+| Area | Versions |
+|---|---|
+| Toolchain | JDK 21.0.13 (Temurin), Node 26.14.0, npm 11.21.3, PostgreSQL 18.7, Gradle 9.8.1 |
+| Backend | fastify 5.12.8, zod 4.6.7, fastify-type-provider-zod 7.0.0, Prisma 7.10.1 (+ `@prisma/adapter-pg`), TypeScript 7.0.2, Vitest 5.1.2, Biome 2.6.10, tsx 4.23.15. npm override `effect` 3.22.6 (fixes GHSA-7589-6fvf-x4pw in Prisma's config package) |
+| Android | Filled in after the first clean Android build |
 
 ## Evidence log
 
@@ -76,4 +93,6 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 ## Change log
 
+- **2026-12-04** — Task 1.5: backend skeleton (Fastify, Prisma 7, PostgreSQL 18, health endpoints, 62 tests).
+- **2026-12-04** — Owner approved Phase 0; Phase 1 started; task 1.1 (machine set-up) done. Owner asked for Windows and Mac laptop support (decision 9).
 - **2026-12-04** — Phase 0 planning documents created and pushed to GitHub.

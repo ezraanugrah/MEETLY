@@ -1,0 +1,15 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Prisma generated client (run `npm run db:generate`)
+src/generated/
+
+# Local environment (never commit; see .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
