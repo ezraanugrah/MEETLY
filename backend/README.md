@@ -79,10 +79,14 @@ The owner connected this repository to a Vercel project, so every push to `main`
 | Framework Preset | Fastify |
 | Node.js Version | 26.x |
 | Build Command | default (`npm run build`) |
+| Function region | `sin1` (Singapore), set in [`vercel.json`](vercel.json) next to the database |
 
 - **Entrypoint:** Vercel serves the first of `app`, `index`, `server`, `src/app`, `src/index`, `src/server` (`.ts`/`.js`) that imports `fastify`. `index.ts` is first, so it must stay at the top level with its `import 'fastify'`. Without it Vercel would pick `src/app.ts`, which builds the app but never serves it.
 - **TypeScript:** Vercel compiles with its own temporary `tsconfig.json` in `/tmp` that extends ours. `tsconfig.json` therefore sets `typeRoots` explicitly; otherwise `types: ["node"]` is looked up in `/tmp` and the build fails with `TS2688`.
-- **Environment:** set `DATABASE_URL` (a hosted PostgreSQL) in the Vercel project's Environment Variables, then apply migrations with `DATABASE_URL=<hosted url> npm run db:deploy`. Until it is set, every request returns `503` problem+json with `code: "NOT_CONFIGURED"`, and the function log names the missing variable. Vercel sets `NODE_ENV=production`.
+- **Database:** Neon Postgres, Free plan, region Singapore (`aws-ap-southeast-1`), resource `meetly-db`, added through the Vercel Marketplace on 2026-12-04 (owner approved). The integration manages the environment variables in the Vercel project (production, preview and development): the app uses `DATABASE_URL` (pooled); `DATABASE_URL_UNPOOLED` is the direct connection for migrations. A free Neon database sleeps when idle, so the first request after a pause is slower.
+- **Migrations** (after adding one under `prisma/migrations/`): pull the variables into a file outside the repository (`vercel env pull <file> --environment=production`), then run `DATABASE_URL=<value of DATABASE_URL_UNPOOLED> npm run db:deploy`, and delete the file.
+- **Invalid environment:** if `DATABASE_URL` is missing or invalid, every request returns `503` problem+json with `code: "NOT_CONFIGURED"`, and the function log names the variable. Vercel sets `NODE_ENV=production`. Changes to environment variables need a new deployment.
+- **Log warning:** `pg` prints a "SECURITY WARNING" about `sslmode=require` at start-up. It means `require` is treated as the stricter `verify-full` (certificate checked), which is what we want; nothing to fix.
 - **Check a build locally** with the same CLI version Vercel uses (shown at the top of its build log), from a copy of the repository so `.vercel/` and `.env.local` stay out of this checkout: `vercel link`, `vercel pull --environment=production`, `vercel build --prod`.
 - **Limits:** Vercel runs the HTTP API only. LiveKit (audio and video) cannot run on Vercel. The Hobby plan is for non-commercial use.
 

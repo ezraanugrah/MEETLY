@@ -326,7 +326,7 @@ Nothing paid is created without the owner's approval. Hosting outside Indonesia 
 | Environment | API | Database | LiveKit | Who uses it |
 |---|---|---|---|---|
 | Local | `npm run dev` on the Mac (port 3000) | PostgreSQL 18 (Postgres.app) | `livekit-server --dev` (ports 7880/7881, UDP range) or LiveKit Cloud Build | Developer, emulator (`10.0.2.2`), phones on the same Wi-Fi |
-| Vercel trial (owner, 2026-12-04) | Vercel Function on the Hobby plan (`backend/index.ts`), deployed on every push to `main` | None yet: needs a hosted PostgreSQL (owner's approval) | Not possible on Vercel | Owner |
+| Vercel trial (owner, 2026-12-04) | Vercel Function on the Hobby plan (`backend/index.ts`), region Singapore (`sin1`), deployed on every push to `main` | Neon Postgres Free plan, Singapore, via the Vercel Marketplace (owner approved) | Not possible on Vercel | Owner |
 | Staging (Phase 8, approval needed) | Small container host | Managed PostgreSQL | Self-hosted VM or Cloud | Owner and testers |
 | Production (after pilot) | Decided with real usage data | Managed PostgreSQL with backups and point-in-time recovery | Decided from pilot costs | Users |
 
