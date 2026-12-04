@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Document status | Phase 0 draft, waiting for owner approval |
+| Document status | Implemented in Phase 1 (`:core:designsystem`); colors checked by `ColorContrastTest` |
 | Last updated | 2026-12-04 |
 | Source | Owner's UI/UX reference image (12 screens), analysed below |
 | Implementation | Jetpack Compose + Material 3, module `:core:designsystem` |
@@ -43,10 +43,10 @@ Values are sampled from the reference and adjusted so text meets WCAG 2.1 AA. Fi
 | `onPrimaryContainer` | `#24137A` | `#E7E1FF` | Text on primary container |
 | `success` | `#22A86B` | `#4FD195` | Join Meeting tile, "connected", active-speaker ring |
 | `info` | `#3E7BF5` | `#7FA8FF` | Schedule tile |
-| `danger` | `#E5484D` | `#FF6B70` | Leave button, mic-off / camera-off icons, destructive actions |
+| `danger` | `#D63A40` | `#FF6B70` | Leave button, mic-off / camera-off icons, destructive actions. Light value darkened from the first draft `#E5484D` so white button text reaches 4.5 : 1 |
 | `warning` | `#E59A1A` | `#FFC15C` | Reconnecting banner, weak network |
 
-`#6C4CE6` on white has a contrast ratio of about 5.5 : 1 (AA for normal text).
+`#6C4CE6` on white has a contrast ratio of about 5.5 : 1 (AA for normal text). `success` and `info` are used for icons, fills and borders only (3 : 1), not for text on white. Every text and icon pair is checked by the unit test `ColorContrastTest` in both themes.
 
 ### Neutrals
 
@@ -65,6 +65,8 @@ Values are sampled from the reference and adjusted so text meets WCAG 2.1 AA. Fi
 | Token | Value | Use |
 |---|---|---|
 | `room.background` | `#0F0E13` | Screen background |
+| `room.off` | `#FF6B70` | Mic-off / camera-off icons on control buttons (3 : 1 on `room.control`) |
+| `room.leave` | `#D63A40` | Leave button fill (white icon 4.5 : 1) |
 | `room.tile` | `#24232B` | Video tile placeholder (camera off) |
 | `room.control` | `#2E2D36` | Control button background |
 | `room.onControl` | `#FFFFFF` | Control icons and labels |
@@ -116,7 +118,7 @@ Every component lives in `:core:designsystem`, has light/dark previews, and is s
 |---|---|---|
 | `MeetlyButton` | Primary, Primary pill, Secondary (outlined), Text, Danger; enabled, disabled, loading | Loading keeps width stable |
 | `SocialButton` | Google, Email (Apple later) | Outlined with leading logo |
-| `MeetlyTextField` | Default, focused, error, disabled; with label and helper text | |
+| `MeetlyTextField` | Default, focused, error, disabled; with label and helper text | State-based (`TextFieldState`) — ADR-019 |
 | `PasswordField` | Show/hide eye toggle | |
 | `MeetingIdField` | Formats input as `123 456 7890`, accepts a pasted link | Numeric keyboard |
 | `DropdownField`, `DateField`, `TimeField` | | Material 3 pickers |
@@ -141,6 +143,9 @@ Every component lives in `:core:designsystem`, has light/dark previews, and is s
 | `ConfirmDialog`, `BottomSheet` | | Leave/End, host actions |
 | `EmptyState` | Illustration, text, action | |
 | `ComingSoonBadge` | | Marks visible-but-not-ready UI |
+| `MockUiBanner` | | Shown on every screen that still uses sample data (owner rule) |
+
+**Built in Phase 1:** every component above except `VideoTile`, `VideoGrid`, `SpeakerLayout`, `MeetingTopBar`, `DropdownField`/`DateField`/`TimeField` and `BottomSheet`. Those are built with the screens that need them: the video components wrap the LiveKit renderer (Phase 4), the pickers come with Schedule (Phase 7). `IconTile`, `SectionHeader`, `TextDivider`, `PagerIndicator`, `MeetlyLogo` and the placeholder `MeetingIllustration` were added as shared building blocks. The debug **Design Catalog** shows them all in light/dark and English/Indonesian.
 
 ## 7. Layout rules
 

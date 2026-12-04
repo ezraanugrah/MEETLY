@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_app_name" translatable="false">Meetly</string>
+    <string name="onboarding_tagline" translatable="false">Meet Without Limits</string>
+    <string name="onboarding_page1_title">Meetings made simple</string>
+    <string name="onboarding_page1_body">Start or join a video meeting in a couple of taps.</string>
+    <string name="onboarding_page2_title">You decide who comes in</string>
+    <string name="onboarding_page2_body">A waiting room and meeting passwords keep strangers out.</string>
+    <string name="onboarding_page3_title">Light on your data</string>
+    <string name="onboarding_page3_body">Video adapts to your connection, and Meetly never shows ads.</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_skip">Skip</string>
+</resources>

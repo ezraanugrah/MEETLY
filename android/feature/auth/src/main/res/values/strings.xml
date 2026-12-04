@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_welcome_title">Welcome Back</string>
+    <string name="auth_welcome_subtitle">Sign in to start or join meetings</string>
+    <string name="auth_continue_google">Continue with Google</string>
+    <string name="auth_continue_email">Continue with Email</string>
+    <string name="auth_or">or</string>
+    <string name="auth_create_account">Create New Account</string>
+    <string name="auth_join_as_guest">Join a meeting as a guest</string>
+    <string name="auth_legal">By continuing, you agree to the Terms of Service and Privacy Policy.</string>
+    <string name="auth_back">Back</string>
+</resources>

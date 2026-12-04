@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_welcome_title">Selamat Datang Kembali</string>
+    <string name="auth_welcome_subtitle">Masuk untuk memulai atau bergabung ke rapat</string>
+    <string name="auth_continue_google">Lanjutkan dengan Google</string>
+    <string name="auth_continue_email">Lanjutkan dengan Email</string>
+    <string name="auth_or">atau</string>
+    <string name="auth_create_account">Buat Akun Baru</string>
+    <string name="auth_join_as_guest">Gabung rapat sebagai tamu</string>
+    <string name="auth_legal">Dengan melanjutkan, kamu menyetujui Ketentuan Layanan dan Kebijakan Privasi.</string>
+    <string name="auth_back">Kembali</string>
+</resources>

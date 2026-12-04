@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Meetly</string>
+    <string name="preview_title">Phase 1 preview</string>
+    <string name="preview_intro">This debug build shows the foundations only. Accounts, meetings and video calls are not built yet.</string>
+    <string name="preview_screens">Screens</string>
+    <string name="preview_onboarding">Onboarding</string>
+    <string name="preview_onboarding_status">Works, no server needed</string>
+    <string name="preview_login">Login</string>
+    <string name="preview_login_status">Mock UI. Sign-in arrives in Phase 2</string>
+    <string name="preview_home">Home</string>
+    <string name="preview_home_status">Mock UI with sample data</string>
+    <string name="preview_catalog">Design Catalog</string>
+    <string name="preview_catalog_status">Every component, light and dark</string>
+    <string name="preview_appearance">Appearance</string>
+    <string name="preview_theme">Theme</string>
+    <string name="preview_theme_system">System</string>
+    <string name="preview_theme_light">Light</string>
+    <string name="preview_theme_dark">Dark</string>
+    <string name="preview_language">Language</string>
+    <string name="preview_language_system">System</string>
+    <string name="preview_language_en" translatable="false">English</string>
+    <string name="preview_language_id" translatable="false">Bahasa Indonesia</string>
+    <string name="preview_version">Version %1$s</string>
+    <string name="catalog_toggle_theme">Switch between light and dark theme</string>
+    <string name="catalog_toggle_language">Switch between English and Indonesian</string>
+</resources>

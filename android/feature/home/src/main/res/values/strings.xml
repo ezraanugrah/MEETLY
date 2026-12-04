@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_greeting_morning">Good morning, %1$s</string>
+    <string name="home_greeting_midday">Good afternoon, %1$s</string>
+    <string name="home_greeting_afternoon">Good afternoon, %1$s</string>
+    <string name="home_greeting_evening">Good evening, %1$s</string>
+    <string name="home_subtitle">Ready for your next meeting?</string>
+    <string name="home_new_meeting">New Meeting</string>
+    <string name="home_new_meeting_sub">Start an instant meeting</string>
+    <string name="home_join_meeting">Join Meeting</string>
+    <string name="home_join_meeting_sub">Join with a meeting ID</string>
+    <string name="home_schedule">Schedule</string>
+    <string name="home_schedule_sub">Plan a meeting for later</string>
+    <string name="home_history">History</string>
+    <string name="home_history_sub">Meetings you joined</string>
+    <string name="home_upcoming">Upcoming Meetings</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_today">Today</string>
+    <string name="home_tomorrow">Tomorrow</string>
+    <string name="home_time_range" translatable="false">%1$s · %2$s – %3$s</string>
+    <string name="home_meeting_id">Meeting ID %1$s</string>
+    <string name="home_nav_home">Home</string>
+    <string name="home_nav_meetings">Meetings</string>
+    <string name="home_nav_profile">Profile</string>
+</resources>

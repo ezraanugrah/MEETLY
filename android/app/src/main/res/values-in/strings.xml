@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_title">Pratinjau Fase 1</string>
+    <string name="preview_intro">Build debug ini hanya menampilkan fondasi. Akun, rapat, dan panggilan video belum dibuat.</string>
+    <string name="preview_screens">Layar</string>
+    <string name="preview_onboarding">Pengenalan</string>
+    <string name="preview_onboarding_status">Berfungsi, tanpa server</string>
+    <string name="preview_login">Masuk</string>
+    <string name="preview_login_status">UI contoh. Fitur masuk hadir di Fase 2</string>
+    <string name="preview_home">Beranda</string>
+    <string name="preview_home_status">UI contoh dengan data contoh</string>
+    <string name="preview_catalog">Katalog Desain</string>
+    <string name="preview_catalog_status">Semua komponen, terang dan gelap</string>
+    <string name="preview_appearance">Tampilan</string>
+    <string name="preview_theme">Tema</string>
+    <string name="preview_theme_system">Sistem</string>
+    <string name="preview_theme_light">Terang</string>
+    <string name="preview_theme_dark">Gelap</string>
+    <string name="preview_language">Bahasa</string>
+    <string name="preview_language_system">Sistem</string>
+    <string name="preview_version">Versi %1$s</string>
+    <string name="catalog_toggle_theme">Ganti tema terang dan gelap</string>
+    <string name="catalog_toggle_language">Ganti bahasa Inggris dan Indonesia</string>
+</resources>

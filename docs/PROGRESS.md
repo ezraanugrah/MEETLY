@@ -6,7 +6,7 @@ Updated after every completed task. Newest entries first in the log.
 |---|---|
 | Current phase | **Phase 1 — Foundations: in progress** (Phase 0 approved by the owner on 2026-12-04) |
 | Next phase | Phase 2 — Accounts (starts only after the owner approves Phase 1) |
-| App code | Backend skeleton (health endpoints, `users` table); Android skeleton in progress |
+| App code | Backend skeleton (health endpoints, `users` table). Android skeleton, design system and 🎭 mock Login/Home screens. **No meeting, sign-in or video function works yet** |
 | Last updated | 2026-12-04 |
 
 ## Status legend
@@ -26,12 +26,12 @@ Acceptance criteria: [Roadmap, Phase 1](ROADMAP.md#phase-1--foundations).
 | Task | Status | Date | Notes |
 |---|---|---|---|
 | 1.1 Development machine | ✅ Done | 2026-12-04 | Owner approved the installs. Official vendor builds (Homebrew on this Intel Mac builds from source): Temurin JDK 21.0.13 (user-level), Android Studio + SDK platform API 37.2, Node 26.14.0 LTS (`~/.local`), PostgreSQL 18.7 (Postgres.app), `lk` CLI 2.20.2. The LiveKit **server** has no macOS release binary: it is set up in Phase 3 (built from source or LiveKit Cloud Build, free) |
-| 1.2 Android project skeleton | 🟡 In progress | | `build-logic` convention plugins, version catalog, Gradle 9.8.1 wrapper (checksum-verified), `:core:model` with `MeetingCode` (6 unit tests pass) |
-| 1.3 Design system | 🟡 In progress | | Tokens, Plus Jakarta Sans, Material Symbols, components, Design Catalog, EN/ID strings |
-| 1.4 Static Splash, Login, Home | ⬜ Not started | | Will be 🎭 Mock UI, labelled on screen |
+| 1.2 Android project skeleton | ✅ Done | 2026-12-04 | `build-logic` convention plugins (application, library, compose, hilt, feature, jvm), version catalog with exact pins, Gradle 9.8.1 wrapper (checksum-verified), Hilt, type-safe Navigation Compose, AndroidX splash screen, `debug` (`.debug` suffix) and minified `release` variants, per-app language (`generateLocaleConfig`). Modules now: `:app`, `:core:model`, `:core:designsystem`, `:feature:onboarding`, `:feature:auth`, `:feature:home`. The other modules in [Architecture §4.2](ARCHITECTURE.md#42-modules) are added in the phase that first needs them, so there are no empty modules. `:core:model` has `MeetingCode` (10 digits, `123 456 7890`; 6 tests). `./gradlew :app:exportDebugApk` copies the debug APK to `apk/` (gitignored) |
+| 1.3 Design system | ✅ Done | 2026-12-04 | `:core:designsystem`: color, type, shape and spacing tokens ([Design System](DESIGN_SYSTEM.md)); Plus Jakarta Sans (variable font, OFL); 47 Material Symbols Rounded + Google logo; components (buttons, text fields incl. password and meeting-ID fields, cards, avatar, role badge, nav bar, pager dots, tabs, chat bubbles and input, meeting controls, status banner, Coming-soon badge, Mock-UI banner, empty state, dialog); debug **Design Catalog** with theme and language switches. 12 tests: WCAG contrast of the main text pairs (≥ 4.5:1) and icon pairs (≥ 3:1) in both themes, meeting-ID input, component behaviour (Robolectric) |
+| 1.4 Static Splash, Onboarding, Login, Home | 🎭 Mock UI | 2026-12-04 | Splash (system splash screen) and Onboarding (3 pages, Skip / Next / Get started) work. **Login and Home are 🎭 Mock UI**: a "Mock UI — Sample data only. Nothing is sent or saved yet." banner is on screen, every button only shows "Not available yet. This screen is a preview.", Home uses sample data (name "Rina", two sample meetings). Debug builds open a *Phase 1 preview* menu that lists each screen and says which ones are mock. 7 UI/ViewModel tests |
 | 1.5 Backend skeleton | 🔧 Implemented | 2026-12-04 | Fastify 5 + zod-validated config, problem-details errors, request ids, `/healthz` + `/readyz`, Prisma 7 with the first migration (`users`), Vitest. Checked locally: `npm ci`, `typecheck`, `lint`, `npm test` (62 tests, real PostgreSQL 18), `npm audit` (0 vulnerabilities). See [backend/README.md](../backend/README.md) |
-| 1.6 CI (GitHub Actions) | ⬜ Not started | | |
-| 1.7 Repository hygiene | ⬜ Not started | | `.gitignore` and `.env.example` exist; Dependabot, branch protection (owner) and licence (owner) pending |
+| 1.6 CI (GitHub Actions) | 🟡 Written, first run pending | 2026-12-04 | `android.yml` (JDK 21, `assembleDebug lint testDebugUnitTest :core:model:test`, reports uploaded) and `backend.yml` (Node 26, PostgreSQL 18 service, `npm ci`, lint, typecheck, test with migrations, build, `npm audit`). Actions pinned to commit SHAs, read-only token. Result of the first run is recorded in the evidence log |
+| 1.7 Repository hygiene | 🟡 In progress | 2026-12-04 | `.gitignore` (also ignores `apk/`, `.env`, keystores, `local.properties`), `.env.example`, Dependabot (Gradle, npm, Actions; weekly). Owner tasks: branch protection on `main`, licence (decision 8) |
 
 ## Phase 0 — Planning
 
@@ -85,14 +85,24 @@ Exact versions are pinned in `android/gradle/libs.versions.toml` and `backend/pa
 |---|---|
 | Toolchain | JDK 21.0.13 (Temurin), Node 26.14.0, npm 11.21.3, PostgreSQL 18.7, Gradle 9.8.1 |
 | Backend | fastify 5.12.8, zod 4.6.7, fastify-type-provider-zod 7.0.0, Prisma 7.10.1 (+ `@prisma/adapter-pg`), TypeScript 7.0.2, Vitest 5.1.2, Biome 2.6.10, tsx 4.23.15. npm override `effect` 3.22.6 (fixes GHSA-7589-6fvf-x4pw in Prisma's config package) |
-| Android | Filled in after the first clean Android build |
+| Android build | AGP 9.4.1 (built-in Kotlin), Kotlin 2.5.0, KSP 2.3.15, compileSdk 37.2, targetSdk 36, minSdk 26, Java/JVM target 17 |
+| Android libraries | Compose BOM 2026.12.00 (UI 1.13.1, Material 3 1.5.0), Activity Compose 1.13.0, AppCompat 1.8.0, Core KTX 1.19.1, Core Splashscreen 1.2.0, Lifecycle 2.11.1, Navigation Compose 2.10.2, Hilt 2.61 (+ `kotlin-metadata-jvm` 2.5.0 on the KSP path, [ADR-020](ARCHITECTURE.md#10-architecture-decision-records-summary)), AndroidX Hilt 1.4.0, kotlinx-serialization 1.13.0, kotlinx-coroutines 1.11.0 |
+| Android tests | JUnit 4.13.2, Robolectric 4.18.1 (Compose UI tests and screenshots on the JVM), AndroidX Test ext-junit 1.3.0 |
 
 ## Evidence log
 
 Verification evidence (date, devices, app build, backend commit, result, screenshot or recording) is added here from Phase 1 onward.
 
+| Date | What | Where | Result |
+|---|---|---|---|
+| 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :app:exportDebugApk` | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass; 32 tests, 0 failures (model 6, design system 12, onboarding 2, auth 2, home 3, app screenshots 7). APK `apk/Meetly-0.1.0-debug.apk` (15 MB) |
+| 2026-12-04 | Screenshots rendered on the JVM (Robolectric, native graphics): Onboarding, Login, Home, Design Catalog in English/light and Indonesian/dark | `android/app/build/screenshots/` (not committed) | ✅ Checked by eye: layout, colors, fonts, mock banners, both languages |
+| 2026-12-04 | `npm ci`, `typecheck`, `lint`, `npm test`, `npm audit` | Owner's Intel Mac, PostgreSQL 18.7 | ✅ 62 tests, 0 vulnerabilities |
+| 2026-12-04 | Install on the emulator (AVD Pixel 8, API 37) | Owner's Intel Mac | ⚠️ Not done: the API 37 emulator did not finish booting on this Intel Mac (stayed `offline` after two cold boots). Install on a physical phone is waiting for the owner |
+
 ## Change log
 
+- **2026-12-04** — Tasks 1.2–1.4: Android project skeleton, design system with Design Catalog, Onboarding, 🎭 mock Login and Home; tasks 1.6–1.7: GitHub Actions CI and Dependabot. Laptop web app added to the roadmap as Phase 6 (decision 9, waiting for the owner).
 - **2026-12-04** — Task 1.5: backend skeleton (Fastify, Prisma 7, PostgreSQL 18, health endpoints, 62 tests).
 - **2026-12-04** — Owner approved Phase 0; Phase 1 started; task 1.1 (machine set-up) done. Owner asked for Windows and Mac laptop support (decision 9).
 - **2026-12-04** — Phase 0 planning documents created and pushed to GitHub.

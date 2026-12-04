@@ -315,9 +315,9 @@ Rest of the stack, free tiers first: **Neon** PostgreSQL (free: 100 compute-hour
 
 | Stage | Media | API + database | Monthly cost |
 |---|---|---|---|
-| Phases 1–3 (building) | Local `livekit-server --dev` on the Mac | Local Node + Homebrew PostgreSQL | **$0** |
-| Phases 4–6 (devices on different networks) | LiveKit Cloud **Build** (free, hard cap, no card) — the owner creates the account | Still local, or Render/Railway free + Neon free if a phone must reach the API from outside the home network | **$0** |
-| Phase 7 pilot | **Self-hosted LiveKit on one Singapore or Jakarta VM** (≈ $24), domain + TURN subdomain, Caddy TLS. LiveKit Cloud Ship stays the fallback if operations become a burden | Small paid API host (≈ $5–7) + Neon free/paid | **≈ $30–40** + domain |
+| Phases 1–3 (building) | Local LiveKit dev server (built from source; no macOS release binary) or LiveKit Cloud Build | Local Node + PostgreSQL 18 (Postgres.app) | **$0** |
+| Phases 4–7 (devices on different networks) | LiveKit Cloud **Build** (free, hard cap, no card) — the owner creates the account | Still local, or Render/Railway free + Neon free if a phone must reach the API from outside the home network | **$0** |
+| Phase 8 pilot | **Self-hosted LiveKit on one Singapore or Jakarta VM** (≈ $24), domain + TURN subdomain, Caddy TLS. LiveKit Cloud Ship stays the fallback if operations become a burden | Small paid API host (≈ $5–7) + Neon free/paid | **≈ $30–40** + domain |
 
 Nothing paid is created without the owner's approval. Hosting outside Indonesia (Singapore) means personal data leaves Indonesia; the privacy policy must say so ([Security §9](SECURITY.md#9-privacy-and-legal-uu-pdp)). A Jakarta VM avoids that for media.
 
@@ -325,8 +325,8 @@ Nothing paid is created without the owner's approval. Hosting outside Indonesia 
 
 | Environment | API | Database | LiveKit | Who uses it |
 |---|---|---|---|---|
-| Local | `npm run dev` on the Mac (port 3000) | Homebrew PostgreSQL 18 | `livekit-server --dev` (ports 7880/7881, UDP range) or LiveKit Cloud Build | Developer, emulator (`10.0.2.2`), phones on the same Wi-Fi |
-| Staging (Phase 7, approval needed) | Small container host | Managed PostgreSQL | Self-hosted VM or Cloud | Owner and testers |
+| Local | `npm run dev` on the Mac (port 3000) | PostgreSQL 18 (Postgres.app) | `livekit-server --dev` (ports 7880/7881, UDP range) or LiveKit Cloud Build | Developer, emulator (`10.0.2.2`), phones on the same Wi-Fi |
+| Staging (Phase 8, approval needed) | Small container host | Managed PostgreSQL | Self-hosted VM or Cloud | Owner and testers |
 | Production (after pilot) | Decided with real usage data | Managed PostgreSQL with backups and point-in-time recovery | Decided from pilot costs | Users |
 
 Configuration for every environment comes from environment variables; `.env.example` documents them. CI (GitHub Actions) builds and tests both projects on every pull request; deployment is manual until the owner approves automated deploys.
@@ -350,7 +350,11 @@ Configuration for every environment comes from environment variables; `.env.exam
 | 013 | Newest versions that are tested together | Avoids debugging toolchain mismatches | Always latest |
 | 014 | compileSdk 37, targetSdk 36, minSdk 26 | Meets Google Play's requirement; 37 only where Compose needs it; 26 keeps older phones common in Indonesia | targetSdk 37 now (LiveKit not yet built against it) |
 | 015 | Network efficiency defaults: adaptive stream, dynacast, simulcast, speech audio, subscribe only visible tiles, max 10 people | Data cost for users and servers | SDK defaults |
-| 016 | No Docker needed for local development (Homebrew PostgreSQL and LiveKit); Docker-based tests run in CI | Docker is not installed and is heavy on this Intel Mac | Docker Desktop, Colima |
+| 016 | No Docker needed for local development (official PostgreSQL and LiveKit builds); database tests run against a PostgreSQL service in CI | Docker is not installed and is heavy on this Intel Mac; Homebrew builds from source on this Mac (Tier 3) | Docker Desktop, Colima, Homebrew |
+| 017 | Laptops (Windows, macOS) use a **web app** on LiveKit's JS SDK and the same API — *proposed 2026-12-04, waiting for owner confirmation* | One codebase for every laptop OS, no installer, LiveKit's most mature SDK, the Android app stays native as required | Compose Multiplatform desktop (no LiveKit desktop SDK for Kotlin/JVM), Flutter for everything (drops the required Kotlin/Compose app), Electron/Tauri from day one (signing costs, more to maintain) — see §13 |
+| 018 | Backend on TypeScript 7 with Biome for lint and format | TS 7 works with every tool we use (Prisma's generated client, Vitest, tsx); Biome is one fast tool instead of ESLint + Prettier | TypeScript 6, ESLint + Prettier |
+| 019 | Compose text fields use the state-based API (`TextFieldState`, input/output transformations, `SecureTextField`) | The value-based fields are deprecated in Compose 1.13; output transformations keep the cursor right when formatting meeting IDs | Value-based `TextField` + `VisualTransformation` |
+| 020 | Dagger 2.61 runs with `kotlin-metadata-jvm` raised to the Kotlin version (2.5.0) on the KSP path | Dagger's own 2.3.21 cannot read Kotlin 2.5 metadata (build fails); remove when Dagger ships a newer one | Downgrade Kotlin (loses AGP 9.4 built-in Kotlin alignment) |
 
 Each ADR gets its own short file under `docs/adr/` when it is first implemented or changed.
 
@@ -374,21 +378,47 @@ Each ADR gets its own short file under `docs/adr/` when it is first implemented 
 | R14 | Google sign-in setup errors (OAuth client ids, SHA-1 of debug/release/Play signing keys) | Low | Medium | Documented setup steps; email and guest login work without Google |
 | R15 | One developer, limited time | Medium | High | Small phases with acceptance criteria; Should-items only after all Musts |
 
-## 12. Local development environment (checked 2026-12-04)
+## 12. Local development environment (checked 2026-12-04, set up in Phase 1)
 
-| Item | Found | Needed | Action (Phase 1, with owner's OK) |
-|---|---|---|---|
-| OS / CPU / RAM | macOS 26.6.2, Intel Core i5-1038NG7 (x86_64, 4 cores), 16 GB RAM, 121 GB free disk | — | OK; see R1 |
-| Java | Only Azul Zulu **13**; `JAVA_HOME` points to it | JDK 17+ (21 proposed) | Install JDK 21; point Gradle to it |
-| Android Studio | **Not installed** (settings of 2026.1.1 remain from June 2026) | Rabbit 2 (2026.2.2), Intel build | Install |
-| Android SDK | `~/Library/Android/sdk`; platforms 34, 36; build-tools 34–37.0.0; cmdline-tools 21.0; platform-tools 37.0.0; emulator 37.0.0; NDK 28.2 | Platform `android-37` (minor ≥ 1) | Install the API 37 platform; update emulator |
-| Emulator images / AVDs | x86_64 images API 35 and API 37.0 (16 KB page); AVDs `Pixel_8` (API 37), three API 33 AVDs whose images are missing | x86_64 image API 35–37 | Keep `Pixel_8`; remove broken AVDs (optional) |
-| Gradle | No global install; wrapper cache has 9.1.0 | Wrapper 9.8.1 (downloads automatically) | None |
-| Kotlin | No global install | Provided by Gradle | None |
-| Node.js / npm | 26.0.0 / 11.12.1 (Homebrew) | 26 LTS latest (26.14.0) | `brew upgrade node` |
-| pnpm, yarn, bun | Not installed | Not needed (npm is used) | None |
-| PostgreSQL | Not installed | 18 | `brew install postgresql@18` |
-| Docker | Not installed | Not needed locally (ADR-016) | None |
-| LiveKit server / CLI | Not installed | v1.13.x / `lk` v2.20.x | `brew install livekit livekit-cli` |
-| Git / GitHub CLI / Homebrew | 2.54.0 / 2.102.0 / 7.0.10 | — | OK |
-| Xcode | Command Line Tools only | Not needed (Android only) | None |
+Homebrew is Tier 3 on Intel Macs with macOS 26 (it builds formulae from source), so official vendor builds are used. Nothing changes `JAVA_HOME` globally.
+
+| Item | Before Phase 1 | Now (Phase 1 task 1.1) |
+|---|---|---|
+| OS / CPU / RAM | macOS 26.6.2, Intel Core i5-1038NG7 (x86_64, 4 cores), 16 GB RAM | Same; see R1 |
+| Java | Only Azul Zulu 13 (`JAVA_HOME`) | **Temurin JDK 21.0.13** in `~/Library/Java/JavaVirtualMachines`. Gradle runs with `JAVA_HOME=$(/usr/libexec/java_home -v 21)`; the system default stays 13 |
+| Android Studio | Not installed | Installed in `/Applications` (bundled JBR 25) |
+| Android SDK | Platforms 34, 36 | Platforms 34, 36, **37.2**; platform-tools 37.0.3; emulator 37.3.10 |
+| Emulator / AVDs | `Pixel_8` (API 37 x86_64, 16 KB pages) and three broken API 33 AVDs | Same; the API 37 image cold-boots very slowly on this Intel Mac — physical phones are preferred for testing |
+| Gradle | Wrapper cache 9.1.0 | Wrapper **9.8.1**, distribution checksum pinned in `gradle-wrapper.properties` |
+| Node.js / npm | 26.0.0 / 11.12.1 (Homebrew) | **26.14.0 / 11.21.3** from nodejs.org in `~/.local` (first on `PATH`; Homebrew's copy is shadowed) |
+| PostgreSQL | Not installed | **18.7** via Postgres.app; databases `meetly_dev`, `meetly_test`. Start it from Postgres.app after a reboot |
+| Docker | Not installed | Not needed (ADR-016) |
+| LiveKit CLI | Not installed | `lk` **2.20.2** in `~/.local/bin` |
+| LiveKit server | Not installed | No macOS release binary; set up in Phase 3 (build from source with Go, or LiveKit Cloud Build — free) |
+| Git / GitHub CLI | 2.54.0 / 2.102.0 | Same |
+
+## 13. Laptop client (Windows and macOS)
+
+*Added 2026-12-04 at the owner's request; proposed design, waiting for the owner's confirmation (ADR-017, Roadmap Phase 6).*
+
+**Approach:** a web app that runs in the laptop's browser — Chrome or Edge on Windows, Safari or Chrome on macOS, Firefox — and talks to the same Meetly API and the same LiveKit rooms as the Android app. A laptop user and a phone user join the same meeting with the same 10-digit ID or link.
+
+```mermaid
+flowchart LR
+    Phone[Android app<br/>Kotlin + Compose] --> API[Meetly API]
+    Laptop[Web app in the browser<br/>Windows · macOS] --> API
+    Phone <-->|WebRTC| LK[LiveKit SFU]
+    Laptop <-->|WebRTC| LK
+    API -->|tokens, room control| LK
+```
+
+| Topic | Plan |
+|---|---|
+| Stack | React + TypeScript + Vite, `livekit-client` and LiveKit's React components; versions verified when Phase 6 starts |
+| Hosting | Static files on the same domain as the API (no extra server); free tiers first |
+| Sign-in on the web | Access token in memory only; refresh token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie; CSRF protection on cookie-based endpoints; Google sign-in with Google Identity Services verified by the same backend |
+| API impact (from Phase 2) | CORS allowlist from configuration; auth endpoints accept both the Android token flow and the web cookie flow — designed in Phase 2 so Phase 6 adds no breaking change |
+| Look and feel | Same tokens as [Design System](DESIGN_SYSTEM.md) (CSS variables), same EN/ID copy, light/dark; layouts for wide screens |
+| Installable later | Progressive Web App install (free). A signed desktop app (Tauri or Electron) only if the owner wants it: needs an Apple Developer membership and a Windows code-signing certificate (yearly costs, owner approval) |
+
+**Why not other options:** Compose Multiplatform could share Kotlin UI code, but LiveKit has no desktop SDK for Kotlin/JVM, so calls would not work. Flutter could cover phones and laptops with one codebase, but it replaces the native Kotlin/Compose Android app the owner asked for. Electron or Tauri from day one adds installers and signing costs before they are needed.

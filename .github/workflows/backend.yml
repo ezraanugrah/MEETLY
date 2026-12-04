@@ -1,0 +1,77 @@
+# Backend: lint, type-check, tests against a real PostgreSQL 18, build, dependency audit.
+# Actions are pinned to full commit SHAs; Dependabot keeps them current.
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, type-check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Throwaway database inside the CI job only; not a secret.
+          POSTGRES_USER: meetly
+          POSTGRES_PASSWORD: meetly-ci
+          POSTGRES_DB: meetly_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meetly -d meetly_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://meetly:meetly-ci@localhost:5432/meetly_test
+      TEST_DATABASE_URL: postgresql://meetly:meetly-ci@localhost:5432/meetly_test
+      LOG_LEVEL: silent
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install (exact versions from the lockfile)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test (applies migrations to the CI database)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high

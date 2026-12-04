@@ -18,6 +18,8 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.apk
+# Built APKs copied here by `./gradlew :app:exportDebugApk` (local only)
+/apk/
 *.aab
 .idea/
 *.iml

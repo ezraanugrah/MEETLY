@@ -28,17 +28,17 @@
 | Level | Scope | Tools | Runs |
 |---|---|---|---|
 | Backend unit | Services: rules for join, waiting room, roles, codes, tokens, password policy | Vitest with fake repositories, fake `LiveKitGateway`, fake clock | Every commit (CI) |
-| Backend integration | HTTP → service → PostgreSQL; webhook handling | Vitest + supertest; PostgreSQL via Testcontainers in CI, local Homebrew PostgreSQL on the Mac | Every commit (CI) |
+| Backend integration | HTTP → service → PostgreSQL; webhook handling | Vitest + supertest; PostgreSQL via Testcontainers in CI, local PostgreSQL 18 (Postgres.app) on the Mac | Every commit (CI) |
 | LiveKit integration | Tokens actually connect; mute/remove/data/delete room work | Local `livekit-server --dev` + `lk` CLI participants | Phase 3 onward, before merging LiveKit changes |
 | Contract | Implementation matches `openapi.yaml`; Android DTOs match the API | Schema validation of responses in tests; shared example payloads | Every commit |
 | Android unit | Use cases, ViewModels (state transitions), mappers, error mapping | JUnit 4, kotlinx-coroutines-test, Turbine, MockK, OkHttp MockWebServer | Every commit |
 | Android UI | Screens and components render each state; buttons call the right intents; both themes and languages | Compose UI test with fakes | Every commit (Robolectric or emulator in CI where practical) |
 | Device end-to-end | Real calls and flows across phones | Manual test scripts (§7), screen recordings | Each phase from 4 on, and before release |
-| Performance | Start-up, jank, CPU, memory, battery, data usage | Macrobenchmark, Android Studio Profiler, battery and data usage screens, LiveKit stats | Phases 4, 6, 7 |
-| Load | Many participants and rooms on the LiveKit setup | `lk perf load-test` | Phase 7 |
-| Network | Drops, switches, poor bandwidth, blocked UDP | adb (`svc wifi`, `svc data`), emulator network controls, real carriers | Phases 4, 7 |
+| Performance | Start-up, jank, CPU, memory, battery, data usage | Macrobenchmark, Android Studio Profiler, battery and data usage screens, LiveKit stats | Phases 4, 7, 8 |
+| Load | Many participants and rooms on the LiveKit setup | `lk perf load-test` | Phase 8 |
+| Network | Drops, switches, poor bandwidth, blocked UDP | adb (`svc wifi`, `svc data`), emulator network controls, real carriers | Phases 4, 6, 8 |
 | Security | Authorization, sessions, secrets, dependencies | Automated tests, `npm audit`, Android lint, APK inspection, OWASP checklists | Every commit + before pilot |
-| Accessibility & localization | Contrast, TalkBack, font scaling, translations | Accessibility Scanner, TalkBack, lint `MissingTranslation` as error | Phase 6, before release |
+| Accessibility & localization | Contrast, TalkBack, font scaling, translations | Accessibility Scanner, TalkBack, lint `MissingTranslation` as error | Phase 7, before release |
 
 ## 4. Coverage targets
 
@@ -54,9 +54,10 @@
 | Physical phone A | Owner's main phone (to be confirmed) | Host role in most tests |
 | Physical phone B | Second phone, ideally a mid-range device from a common brand in Indonesia (Xiaomi, OPPO, vivo, Samsung) | Battery-saver behaviour (risk R6) |
 | Physical phone C (optional) | Older phone, Android 8–10 | minSdk 26 check, low-end performance |
-| Browser participants | LiveKit's web example connected with tokens issued for the test room | Extra real participants during multi-person tests |
+| Laptops | A Windows laptop (Chrome/Edge) and a Mac (Safari, Chrome) running the Meetly web app (Phase 6) | Laptop users in the same meeting as phones; also extra real participants for multi-person tests |
+| Browser participants | LiveKit's web example connected with tokens issued for the test room | Extra participants before the Meetly web app exists |
 | Simulated participants | `lk perf load-test` publishers | Fill the room to 10 |
-| Backend | Local API + PostgreSQL; local LiveKit dev server (Phases 3–4), LiveKit Cloud Build (multi-network tests), staging (Phase 7) | |
+| Backend | Local API + PostgreSQL; local LiveKit dev server (Phases 3–4), LiveKit Cloud Build (multi-network tests), staging (Phase 8) | |
 | Networks | Home Wi-Fi, mobile data on at least two of Telkomsel / XL / Indosat, a public or campus Wi-Fi, a network with UDP blocked (simulated) | |
 
 ## 6. Multi-participant and load testing
@@ -115,7 +116,7 @@ Each script lists preconditions, steps, expected result and the SRS IDs it cover
 | Phase | Entry | Exit |
 |---|---|---|
 | Each phase | Previous phase approved; tasks have acceptance criteria | All its acceptance criteria verified; no open critical/high defects in its scope; Progress updated with evidence |
-| Release (Phase 7) | All Must requirements Verified | §6.1 passed; security checklist done; owner approval |
+| Release (Phase 8) | All Must requirements Verified | §6.1 passed; security checklist done; owner approval |
 
 ## 10. Defects
 

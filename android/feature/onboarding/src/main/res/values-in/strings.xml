@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_page1_title">Rapat jadi mudah</string>
+    <string name="onboarding_page1_body">Mulai atau gabung rapat video hanya dengan beberapa ketukan.</string>
+    <string name="onboarding_page2_title">Kamu yang menentukan siapa yang masuk</string>
+    <string name="onboarding_page2_body">Ruang tunggu dan kata sandi rapat menjaga rapatmu dari orang asing.</string>
+    <string name="onboarding_page3_title">Hemat kuota</string>
+    <string name="onboarding_page3_body">Kualitas video menyesuaikan koneksimu, dan Meetly tidak pernah menampilkan iklan.</string>
+    <string name="onboarding_next">Lanjut</string>
+    <string name="onboarding_get_started">Mulai</string>
+    <string name="onboarding_skip">Lewati</string>
+</resources>

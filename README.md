@@ -1,8 +1,8 @@
 # Meetly
 
-**Meet Without Limits.** An Android-first video meeting app that combines the simplicity of Google Meet with the meeting controls of Zoom, built to be light on data and battery, private by default, and free of advertisements.
+**Meet Without Limits.** A video meeting app for Android phones — and, through a web app, for Windows and Mac laptops — that combines the simplicity of Google Meet with the meeting controls of Zoom, built to be light on data and battery, private by default, and free of advertisements.
 
-> **Status: Phase 0 — planning.** This repository contains the planning documents only. There is no app code yet, and no feature is working yet. Development starts after the planning phase is approved. Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: Phase 1 — foundations (in progress).** The Android project with its design system and the backend skeleton exist. Login and Home are **mock screens with sample data**; accounts, meetings and video calls are **not built yet**. Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## What the first release (MVP) will do
 
@@ -23,6 +23,7 @@ Recording, AI summaries, breakout rooms and screen sharing come in later phases 
 | Part | Stack |
 |---|---|
 | Android app | Kotlin, Jetpack Compose (Material 3), MVVM + Clean Architecture, Hilt, LiveKit Android SDK (WebRTC) |
+| Laptop app (Phase 6, proposed) | Web app in the browser (Windows, macOS): React, TypeScript, LiveKit JS SDK |
 | Backend | Node.js 26 LTS, TypeScript, Fastify, Prisma, PostgreSQL 18 |
 | Real-time media | LiveKit SFU (local dev server and LiveKit Cloud's free plan for development; self-hosted or Cloud for the pilot) |
 | Version control & CI | GitHub, GitHub Actions |
@@ -32,8 +33,10 @@ Exact versions and the reasons for them: [Architecture §5](docs/ARCHITECTURE.md
 ## Repository layout
 
 ```
-android/    Android app (from Phase 1)
-backend/    Meetly API (from Phase 1)
+android/    Android app
+backend/    Meetly API
+web/        Laptop web app (from Phase 6)
+apk/        Built APKs, local only (gitignored)
 infra/      LiveKit and deployment configuration, no secrets (from Phase 3)
 docs/       Planning and design documents
 ```
@@ -56,7 +59,27 @@ docs/       Planning and design documents
 
 ## Getting started
 
-Not available yet. Phase 1 adds the Android and backend projects with step-by-step setup instructions. The development machine needs JDK 21, Android Studio (2026.2.2 or newer), the Android API 37 platform, Node.js 26 LTS, PostgreSQL 18 and the LiveKit server and CLI — see [Architecture §12](docs/ARCHITECTURE.md#12-local-development-environment-checked-2026-12-04).
+Requirements: JDK 21, Android Studio with the Android API 37 platform, Node.js 26 LTS, PostgreSQL 18 — see [Architecture §12](docs/ARCHITECTURE.md#12-local-development-environment-checked-2026-12-04-set-up-in-phase-1).
+
+**Android app**
+
+```sh
+cd android
+./gradlew assembleDebug lint testDebugUnitTest :core:model:test   # build and check (JDK 21)
+./gradlew :app:exportDebugApk                                      # APK → ../apk/Meetly-<version>-debug.apk
+```
+
+Install the APK on a phone (allow "install unknown apps" for your file manager) or open `android/` in Android Studio and press Run. The debug build opens on a Phase 1 preview screen listing what works and what is mock UI.
+
+**Backend**
+
+```sh
+cd backend
+npm ci && cp .env.example .env    # then set DATABASE_URL and TEST_DATABASE_URL
+npm run db:deploy && npm run dev  # http://localhost:3000/healthz
+```
+
+Details: [backend/README.md](backend/README.md).
 
 ## Principles
 

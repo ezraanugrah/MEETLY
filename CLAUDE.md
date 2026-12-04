@@ -4,12 +4,13 @@ Guidance for Claude Code (and any AI assistant) working in this repository. Read
 
 ## Project in one paragraph
 
-Meetly (*Meet Without Limits*) is an Android-first video conferencing app: Kotlin + Jetpack Compose (MVVM, Clean Architecture, Hilt) on the client, Node.js 26 LTS + TypeScript + Fastify + Prisma + PostgreSQL 18 on the server, and LiveKit (WebRTC SFU) for audio, video and in-meeting data. The backend decides who may join and issues LiveKit tokens; media never passes through the API. UI follows the owner's reference design (purple, white, rounded, minimal), recreated with reusable Compose components. Indonesian and English, light and dark themes, no ads.
+Meetly (*Meet Without Limits*) is an Android-first video conferencing app (Windows and Mac laptops follow through a web app, Roadmap Phase 6): Kotlin + Jetpack Compose (MVVM, Clean Architecture, Hilt) on the client, Node.js 26 LTS + TypeScript + Fastify + Prisma + PostgreSQL 18 on the server, and LiveKit (WebRTC SFU) for audio, video and in-meeting data. The backend decides who may join and issues LiveKit tokens; media never passes through the API. UI follows the owner's reference design (purple, white, rounded, minimal), recreated with reusable Compose components. Indonesian and English, light and dark themes, no ads.
 
 ## Current state
 
-- **Phase 0 (planning) is complete and waiting for the owner's approval.** Do not start Phase 1 until the owner approves it in chat.
-- The plan, versions and decisions are in `docs/`. The roadmap with acceptance criteria per phase is `docs/ROADMAP.md`.
+- **Phase 0 approved (2026-12-04). Phase 1 (foundations) is in progress.** Do not start Phase 2 until the owner approves Phase 1 in chat.
+- The plan, versions and decisions are in `docs/`. The roadmap with acceptance criteria per phase is `docs/ROADMAP.md`; status is in `docs/PROGRESS.md`.
+- Built APKs go to `apk/` at the repository root (gitignored) via `./gradlew :app:exportDebugApk` — the owner installs them from there.
 
 ## Rules from the owner (always apply)
 
@@ -33,9 +34,9 @@ Code written → tests pass locally and in CI → acceptance criteria checked (w
 ## Development machine (checked 2026-12-04)
 
 - macOS 26.6.2 on an **Intel** Core i5 (x86_64), 16 GB RAM. Android Studio is phasing out Intel Macs; the emulator is slow with live video — prefer physical phones for media tests.
-- System default JDK is **13** (`JAVA_HOME`) — too old for AGP. Gradle must run on JDK 21 (set in Phase 1). Do not change `JAVA_HOME` globally without asking.
-- Android SDK: `~/Library/Android/sdk` (platforms 34 and 36; API 37 platform still to install). AVD `Pixel_8` (API 37, x86_64).
-- Node 26 via Homebrew (update to the latest 26.x LTS before backend work). No Docker, no PostgreSQL, no LiveKit binaries yet — planned via Homebrew (`postgresql@18`, `livekit`, `livekit-cli`). Docker-based tests (Testcontainers) run only in CI.
+- System default JDK is **13** (`JAVA_HOME`) — too old for AGP. Run Gradle with `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` (Temurin 21 is installed). Do not change `JAVA_HOME` globally without asking.
+- Android SDK: `~/Library/Android/sdk` (platforms 34, 36, 37.2). AVD `Pixel_8` (API 37, x86_64) — cold boot is very slow on this Mac.
+- Homebrew is Tier 3 here (builds from source): use official vendor builds. Node 26.14.0 + npm 11.21 in `~/.local/bin` (first on `PATH`). PostgreSQL 18.7 via Postgres.app (start it after a reboot); databases `meetly_dev` and `meetly_test`. `lk` CLI in `~/.local/bin`. No LiveKit server binary for macOS (Phase 3: build from source or LiveKit Cloud Build). No Docker; CI uses a PostgreSQL service.
 - The emulator reaches the local API at `http://10.0.2.2:3000`; phones on the same Wi-Fi use the Mac's LAN IP.
 
 ## Architecture rules
@@ -49,7 +50,16 @@ Code written → tests pass locally and in CI → acceptance criteria checked (w
 
 ## Commands
 
-Added in Phase 1 when the projects exist (Gradle wrapper commands for `android/`, npm scripts for `backend/`).
+Android (from `android/`, with `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`):
+
+| Command | What it does |
+|---|---|
+| `./gradlew assembleDebug lint testDebugUnitTest :core:model:test` | Full local check (same as CI) |
+| `./gradlew :app:exportDebugApk` | Builds the debug APK and copies it to `apk/Meetly-<version>-debug.apk` |
+| `./gradlew :app:installDebug` | Installs on a connected phone or emulator |
+| `python3 scripts/import_material_symbols.py` | Re-imports the Material Symbols listed in the script |
+
+Backend (from `backend/`): `npm ci`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:migrate` — see `backend/README.md`.
 
 ## Where things are
 

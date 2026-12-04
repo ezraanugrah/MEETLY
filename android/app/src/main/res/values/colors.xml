@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window colors before Compose draws (must match core/designsystem Color.kt). -->
+    <color name="meetly_brand">#6C4CE6</color>
+    <color name="meetly_window_background">#FFFFFF</color>
+    <color name="ic_launcher_background">#6C4CE6</color>
+</resources>

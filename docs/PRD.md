@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Product | Meetly — *Meet Without Limits* |
-| Platform | Android first (phones; tablets and Android-based interactive panels later) |
-| Document status | Phase 0 draft, waiting for owner approval |
+| Platform | Android phones first, then Windows and Mac laptops through a web app (owner request, 2026-12-04); tablets and Android-based panels later |
+| Document status | Approved 2026-12-04; laptop support added the same day (waiting for confirmation of the approach) |
 | Last updated | 2026-12-04 |
 | Related | [SRS](SRS.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Design System](DESIGN_SYSTEM.md) |
 
@@ -43,7 +43,7 @@ Meetly combines the simplicity of Google Meet with the meeting controls of Zoom,
 - Recording, AI summaries, transcription, breakout rooms, whiteboard, polls, reactions, virtual backgrounds.
 - Screen sharing (first feature after the MVP — see [Roadmap](ROADMAP.md)).
 - Push notifications, calendar sync, email invitations, recurring meetings.
-- iOS, web and desktop clients (the backend and LiveKit allow them later).
+- iOS clients (the backend and LiveKit allow them later). Laptops are covered by the web app (F-24).
 - Persistent chat outside meetings, file sharing in chat.
 - End-to-end encryption (media is encrypted in transit; E2EE is a later phase).
 - Meetings above 10 participants (limit is raised only after load tests).
@@ -77,6 +77,7 @@ Priority uses MoSCoW: **M**ust, **S**hould, **C**ould. *Should* items are built 
 | F-21 | Profile and settings (display name, default mic/camera state) | S | |
 | F-22 | Password reset by email | S | Needs an email provider — free tier only, owner approval first |
 | F-23 | Network quality indicator per participant | C | |
+| F-24 | Meetly on Windows and Mac laptops: web app in the browser with the same features as the Android MVP | M | Owner request 2026-12-04; approach proposed in [Architecture §13](ARCHITECTURE.md#13-laptop-client-windows-and-macos) |
 
 ### Reference design items that are **not** in the MVP
 
@@ -146,3 +147,4 @@ How each metric is measured (without third-party tracking SDKs) is in the [Test 
 | Q5 | LiveKit for development: LiveKit Cloud free plan or local LiveKit server | Local dev server first (free, no account), Cloud free plan for multi-device tests — see [Architecture §8](ARCHITECTURE.md#8-media-infrastructure-livekit-cloud-vs-self-hosted) |
 | Q6 | Production domain (needed for shareable links, App Links and TLS) | Decide before the pilot |
 | Q7 | Sign in with Apple | After the MVP |
+| Q8 | Laptops: web app in the browser, or an installable desktop app? | Web app first (free, no installer); installable PWA later; signed desktop app only on request |

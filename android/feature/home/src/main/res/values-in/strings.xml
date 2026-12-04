@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_greeting_morning">Selamat pagi, %1$s</string>
+    <string name="home_greeting_midday">Selamat siang, %1$s</string>
+    <string name="home_greeting_afternoon">Selamat sore, %1$s</string>
+    <string name="home_greeting_evening">Selamat malam, %1$s</string>
+    <string name="home_subtitle">Siap untuk rapat berikutnya?</string>
+    <string name="home_new_meeting">Rapat Baru</string>
+    <string name="home_new_meeting_sub">Mulai rapat instan</string>
+    <string name="home_join_meeting">Gabung Rapat</string>
+    <string name="home_join_meeting_sub">Gabung dengan ID rapat</string>
+    <string name="home_schedule">Jadwalkan</string>
+    <string name="home_schedule_sub">Rencanakan rapat nanti</string>
+    <string name="home_history">Riwayat</string>
+    <string name="home_history_sub">Rapat yang kamu ikuti</string>
+    <string name="home_upcoming">Rapat Mendatang</string>
+    <string name="home_see_all">Lihat semua</string>
+    <string name="home_today">Hari ini</string>
+    <string name="home_tomorrow">Besok</string>
+    <string name="home_meeting_id">ID rapat %1$s</string>
+    <string name="home_nav_home">Beranda</string>
+    <string name="home_nav_meetings">Rapat</string>
+    <string name="home_nav_profile">Profil</string>
+</resources>
