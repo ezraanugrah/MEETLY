@@ -14,7 +14,7 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Registered account. Guests live in `guest_sessions` (Phase 2).
+/// Registered account. Guests live in `guest_sessions`.
 model User {
   id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Case-insensitive (citext) and unique.
@@ -28,5 +28,77 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
+  identities    AuthIdentity[]
+  refreshTokens RefreshToken[]
+
   @@map("users")
+}
+
+/// A sign-in provider linked to a user (Google now; Apple later).
+model AuthIdentity {
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  /// 'google' (CHECK constraint in the migration).
+  provider        String
+  /// The provider's stable user id (`sub`).
+  providerSubject String   @map("provider_subject")
+  email           String?  @db.Citext
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+/// A guest: name only, no account; ends 24 hours after creation.
+model GuestSession {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// 1–60 characters after trimming (CHECK constraint in the migration).
+  displayName String   @map("display_name") @db.VarChar(60)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz
+
+  refreshTokens RefreshToken[]
+
+  @@map("guest_sessions")
+}
+
+/// One refresh token. All rotations of one sign-in share `familyId`; exactly one of
+/// `userId` / `guestSessionId` is set (CHECK constraint in the migration).
+model RefreshToken {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId          String?   @map("user_id") @db.Uuid
+  guestSessionId  String?   @map("guest_session_id") @db.Uuid
+  familyId        String    @map("family_id") @db.Uuid
+  /// SHA-256 of the opaque token; the token itself is never stored.
+  tokenHash       Bytes     @unique @map("token_hash")
+  deviceLabel     String?   @map("device_label") @db.VarChar(80)
+  /// When the user last proved who they are in this family (password or Google); copied on rotation.
+  authenticatedAt DateTime  @map("authenticated_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz
+  replacedById    String?   @unique @map("replaced_by_id") @db.Uuid
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guestSession GuestSession? @relation(fields: [guestSessionId], references: [id], onDelete: Cascade)
+  replacedBy   RefreshToken? @relation("RefreshTokenRotation", fields: [replacedById], references: [id])
+  replaces     RefreshToken? @relation("RefreshTokenRotation")
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Fixed-window request counters for rate limits. Kept in PostgreSQL because serverless
+/// instances do not share memory.
+model RateLimitCounter {
+  key         String
+  windowStart DateTime @map("window_start") @db.Timestamptz
+  count       Int
+
+  @@id([key, windowStart])
+  @@map("rate_limit_counters")
 }

@@ -6,7 +6,7 @@ Updated after every completed task. Newest entries first in the log.
 |---|---|
 | Current phase | **Phase 2 — Accounts and sessions: in progress** (Phase 1 approved by the owner on 2026-12-04) |
 | Next phase | Phase 3 — Meetings API and LiveKit |
-| App code | Backend skeleton (health endpoints, landing page, `users` table) on Vercel. Android skeleton, design system, EN/ID language button and 🎭 mock Login/Home screens. **No meeting, sign-in or video function works yet** |
+| App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Android skeleton, design system, EN/ID language button and 🎭 mock Login/Home screens (not yet connected). **No meeting or video function works yet** |
 | Last updated | 2026-12-04 |
 
 ## Status legend
@@ -25,7 +25,7 @@ Acceptance criteria: [Roadmap, Phase 2](ROADMAP.md#phase-2--accounts-and-session
 
 | Task | Status | Date | Done when |
 |---|---|---|---|
-| 2.1 Auth API | 🟡 In progress | 2026-12-04 | `/v1/auth/*` (register, login, google, guest, refresh, logout, logout-all, password change) and `GET/PATCH/DELETE /v1/me` behave as in [API §3–4](API_SPECIFICATION.md#3-auth-endpoints); tests cover FR-AUTH-01…06 (API side) and FR-ACC-01; a reused refresh token revokes its whole family (test); the limits in [API §10](API_SPECIFICATION.md#10-rate-limits-initial-values-tuned-after-testing) answer `429 RATE_LIMITED` with `Retry-After` (test); no password or token appears in logs (test); the migration applies to a fresh database and to Neon; the live Vercel API answers register/login/refresh/me |
+| 2.1 Auth API | 🔧 Implemented | 2026-12-04 | `/v1/auth/*` (register, login, google, guest, refresh, logout, logout-all, password change) and `GET/PATCH/DELETE /v1/me` behave as in [API §3–4](API_SPECIFICATION.md#3-auth-endpoints); tests cover FR-AUTH-01…06 (API side) and FR-ACC-01; a reused refresh token revokes its whole family (test); the limits in [API §10](API_SPECIFICATION.md#10-rate-limits-initial-values-tuned-after-testing) answer `429 RATE_LIMITED` with `Retry-After` (test); no password or token appears in logs (test); the migration applies to a fresh database and to Neon; the live Vercel API answers register/login/refresh/me. **Result:** all endpoints built (`backend/src/modules/auth`, `me`, `rate-limit`), migration `auth_sessions` (identities, guest sessions, refresh tokens, rate-limit counters) applied locally and to Neon, `JWT_PRIVATE_KEY` set in Vercel (Production, Preview; sensitive). 133 backend tests pass (57 new: passwords, tokens, rate limiter, Google verifier, every auth/account flow). Google sign-in is built and tested with a stand-in Google key; it goes live with task 2.4. ADRs 022–024 |
 | 2.2 Android session and data layer | ⬜ Not started | | Tokens stored encrypted (Tink AEAD in DataStore); an interceptor adds the access token; a `401` triggers one shared refresh and a retry; a failed refresh signs the user out; problem-details `code`s map to typed errors; unit tests against a mock web server |
 | 2.3 Android screens wired to the API | ⬜ Not started | | Register, Login (email) and Home with the signed-in user's name work against the live API; reopening the app stays signed in (FR-AUTH-04); Profile with sign out, sign out of all devices, change password and delete account; every text in English and Indonesian with the language button; the 🎭 labels are removed from screens that become real; Robolectric tests; APK copied to `apk/` |
 | 2.4 Google sign-in | ⬜ Waiting for the owner | | The owner creates a free OAuth client in Google Cloud Console (Android + Web client ids); `GOOGLE_CLIENT_IDS` set on Vercel; Credential Manager wired in the app; tested on a physical phone. Until then the API answers `503 NOT_CONFIGURED` and the app's Google button says "coming soon" |
@@ -64,12 +64,12 @@ Acceptance criteria: [Roadmap, Phase 1](ROADMAP.md#phase-1--foundations). The ow
 
 ## MVP feature status
 
-Nothing below has been built yet. Columns fill in as phases progress.
+Columns fill in as phases progress.
 
 | Feature (PRD) | Requirements | UI | Backend | Status |
 |---|---|---|---|---|
-| F-01/02 Email + Google sign-in | FR-AUTH-01…06 | ⬜ | ⬜ | ⬜ Not started |
-| F-03 Guest access | FR-GUEST-01…02 | ⬜ | ⬜ | ⬜ Not started |
+| F-01/02 Email + Google sign-in | FR-AUTH-01…06 | 🎭 | 🔧 (Google: waits for 2.4) | 🟡 In progress |
+| F-03 Guest access | FR-GUEST-01…02 | ⬜ | 🔧 guest sessions (join in Phase 3) | 🟡 In progress |
 | F-04/05/16 Create and join meetings, options | FR-MEET-01…06, FR-CTRL-05 | ⬜ | ⬜ | ⬜ Not started |
 | F-06/07/08 Real-time audio/video, controls, layouts | FR-MEDIA, FR-CTRL, FR-VIEW | ⬜ | ⬜ | ⬜ Not started |
 | F-09/10 Participants and host controls | FR-PART-01, FR-HOST-01…09 | ⬜ | ⬜ | ⬜ Not started |
@@ -78,7 +78,7 @@ Nothing below has been built yet. Columns fill in as phases progress.
 | F-14 Automatic reconnection | FR-CONN-01…04 | ⬜ | ⬜ | ⬜ Not started |
 | F-15 Leave / end meeting | FR-END-01…03 | ⬜ | ⬜ | ⬜ Not started |
 | F-17 Language and theme | FR-SET-01…02 | ⬜ | — | ⬜ Not started |
-| F-18 Account deletion | FR-ACC-01…02 | ⬜ | ⬜ | ⬜ Not started |
+| F-18 Account deletion | FR-ACC-01…02 | ⬜ | 🔧 FR-ACC-01 | 🟡 In progress |
 | F-19/20 Schedule, upcoming, history *(Should)* | FR-MEET-07…09 | ⬜ | ⬜ | ⬜ Not started |
 | F-21 Profile and settings *(Should)* | FR-SET-03…04 | ⬜ | ⬜ | ⬜ Not started |
 | F-22 Password reset *(Should)* | FR-AUTH-07 | ⬜ | ⬜ | ⬜ Not started |
@@ -101,7 +101,7 @@ Exact versions are pinned in `android/gradle/libs.versions.toml` and `backend/pa
 | Area | Versions |
 |---|---|
 | Toolchain | JDK 21.0.13 (Temurin), Node 26.14.0, npm 11.21.3, PostgreSQL 18.7, Gradle 9.8.1 |
-| Backend | fastify 5.12.8, zod 4.6.7, fastify-type-provider-zod 7.0.0, Prisma 7.10.1 (+ `@prisma/adapter-pg`), TypeScript 7.0.2, Vitest 5.1.2, Biome 2.6.10, tsx 4.23.15. npm override `effect` 3.22.6 (fixes GHSA-7589-6fvf-x4pw in Prisma's config package) |
+| Backend | fastify 5.12.8, jose 6.2.19, zod 4.6.7, fastify-type-provider-zod 7.0.0, Prisma 7.10.1 (+ `@prisma/adapter-pg`), TypeScript 7.0.2, Vitest 5.1.2, Biome 2.6.10, tsx 4.23.15. npm override `effect` 3.22.6 (fixes GHSA-7589-6fvf-x4pw in Prisma's config package) |
 | Android build | AGP 9.4.1 (built-in Kotlin), Kotlin 2.5.0, KSP 2.3.15, compileSdk 37.2, targetSdk 36, minSdk 26, Java/JVM target 17 |
 | Android libraries | Compose BOM 2026.12.00 (UI 1.13.1, Material 3 1.5.0), Activity Compose 1.13.0, AppCompat 1.8.0, Core KTX 1.19.1, Core Splashscreen 1.2.0, Lifecycle 2.11.1, Navigation Compose 2.10.2, Hilt 2.61 (+ `kotlin-metadata-jvm` 2.5.0 on the KSP path, [ADR-020](ARCHITECTURE.md#10-architecture-decision-records-summary)), AndroidX Hilt 1.4.0, kotlinx-serialization 1.13.0, kotlinx-coroutines 1.11.0 |
 | Android tests | JUnit 4.13.2, Robolectric 4.18.1 (Compose UI tests and screenshots on the JVM), AndroidX Test ext-junit 1.3.0 |
@@ -122,6 +122,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 ## Change log
 
+- **2026-12-04** — Task 2.1: accounts and sessions API (register, login, Google, guest, refresh with rotation and reuse detection, logout, logout-all, password change, `/v1/me`), PostgreSQL rate limits; migration applied to Neon; 133 backend tests.
 - **2026-12-04** — Owner approved Phase 1 and asked to keep going until the app is finished; Phase 2 (accounts and sessions) started with the task criteria above.
 - **2026-12-04** — Owner asked for both languages everywhere with a language button (translate icon + `EN`/`ID`): `LanguageToggle` added to the design system and to Onboarding, Login and Home; the same button on the web landing page. Android: 34 tests; backend: 76 tests.
 - **2026-12-04** — Owner deleted the Vercel project and asked for a new one: project `meetly` recreated with the same settings (Root Directory `backend`, preset Fastify, Node 26.x), connected to the GitHub repository, Neon `meetly-db` reconnected (data kept).

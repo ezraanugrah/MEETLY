@@ -14,6 +14,7 @@ Fastify + TypeScript + Prisma 7 + PostgreSQL 18 API for Meetly. Architecture: [`
 cd backend
 npm ci                    # exact versions from package-lock.json
 cp .env.example .env      # then set DATABASE_URL / TEST_DATABASE_URL for your machine
+npm run -s keys:jwt >> .env   # adds a JWT_PRIVATE_KEY line (remove the empty one first)
 npm run db:deploy         # apply migrations to the development database
 npm run dev               # http://localhost:3000/healthz
 ```
@@ -37,8 +38,25 @@ npm run dev               # http://localhost:3000/healthz
 | `npm run db:generate` | `prisma generate` → `src/generated/prisma` (gitignored, never committed) |
 | `npm run db:migrate` | `prisma migrate dev` against `DATABASE_URL` (development only) |
 | `npm run db:deploy` | `prisma migrate deploy` (applies committed migrations; CI/production) |
+| `npm run keys:jwt` | Print a new Ed25519 `JWT_PRIVATE_KEY=…` line (one per environment; never commit it) |
 
-## Endpoints (Phase 1)
+## Endpoints
+
+Phase 2 adds accounts and sessions under `/v1` ([API §3–4](../docs/API_SPECIFICATION.md#3-auth-endpoints)):
+
+| Route | Auth | What it does |
+|---|---|---|
+| `POST /v1/auth/register` | — | Create an account (email, password, display name) and sign in → `201 { user, tokens }` |
+| `POST /v1/auth/login` | — | Sign in with email and password |
+| `POST /v1/auth/google` | — | Sign in or sign up with a Google ID token (`503 NOT_CONFIGURED` until `GOOGLE_CLIENT_IDS` is set) |
+| `POST /v1/auth/guest` | — | Guest session with a display name (24 hours) → `201 { guest, tokens }` |
+| `POST /v1/auth/refresh` | — | Rotate the refresh token → `{ tokens }`; a reused token ends the whole session |
+| `POST /v1/auth/logout` | user/guest | End the session of the given refresh token |
+| `POST /v1/auth/logout-all` | user | End every session of the account |
+| `POST /v1/auth/password/change` | user | Change the password; ends the other sessions |
+| `GET` / `PATCH` / `DELETE /v1/me` | user | Read, edit (display name, avatar URL) or delete the account |
+
+Rate limits (API §10) answer `429 RATE_LIMITED` with `Retry-After`. Health and the landing page:
 
 | Route | Response |
 |---|---|
@@ -57,18 +75,25 @@ src/
 ├─ vercel.ts              request handler for Vercel Functions
 ├─ app.ts                 buildApp(config, deps): Fastify instance (tests inject their own deps)
 ├─ config/env.ts          zod-validated environment
-├─ plugins/               request id, problem-details error + 404 handlers
-├─ lib/                   errors, logger (pino redaction), Prisma client factory, timeouts
+├─ plugins/               request id, problem-details error + 404 handlers, access-token check (requireAuth)
+├─ lib/                   errors, logger (pino redaction), Prisma client factory, timeouts,
+│                         password hashing (argon2id), access/refresh tokens
 ├─ modules/health/        routes · schemas · service · repository
 ├─ modules/home/          GET / landing page (EN/ID) and its route
+├─ modules/auth/          /v1/auth/*: routes · schemas · service · users and sessions repositories · Google verifier
+├─ modules/me/            /v1/me: routes · service
+├─ modules/rate-limit/    PostgreSQL fixed-window limiter (service · repository)
 └─ generated/prisma/      Prisma client (generated, gitignored)
+scripts/generate-jwt-key.mjs  prints a new JWT_PRIVATE_KEY
 prisma/
 ├─ schema.prisma          models (camelCase fields mapped to snake_case columns)
 └─ migrations/            SQL migrations (committed, reviewed)
 test/
 ├─ global-setup.ts        applies migrations to the test database
-├─ unit/                  env, errors, request id, logger redaction, landing page
-└─ integration/           health endpoints, landing page, the users table and the Vercel handler, against PostgreSQL
+├─ unit/                  env, errors, request id, logger redaction, landing page, passwords, tokens,
+│                         rate limiter, Google verifier
+└─ integration/           health, landing page, users table, Vercel handler, and every auth/account
+                          flow (FR-AUTH-01…06, FR-ACC-01, guests, Google), against PostgreSQL
 ```
 
 ## Vercel (owner's trial, 2026-12-04)
@@ -87,7 +112,8 @@ The owner connected this repository to a Vercel project, so every push to `main`
 - **TypeScript:** Vercel compiles with its own temporary `tsconfig.json` in `/tmp` that extends ours. `tsconfig.json` therefore sets `typeRoots` explicitly; otherwise `types: ["node"]` is looked up in `/tmp` and the build fails with `TS2688`.
 - **Database:** Neon Postgres, Free plan, region Singapore (`aws-ap-southeast-1`), resource `meetly-db`, added through the Vercel Marketplace on 2026-12-04 (owner approved). The integration manages the environment variables in the Vercel project (production, preview and development): the app uses `DATABASE_URL` (pooled); `DATABASE_URL_UNPOOLED` is the direct connection for migrations. A free Neon database sleeps when idle, so the first request after a pause is slower.
 - **Migrations** (after adding one under `prisma/migrations/`): pull the variables into a file outside the repository (`vercel env pull <file> --environment=production`), then run `DATABASE_URL=<value of DATABASE_URL_UNPOOLED> npm run db:deploy`, and delete the file.
-- **Invalid environment:** if `DATABASE_URL` is missing or invalid, every request returns `503` problem+json with `code: "NOT_CONFIGURED"`, and the function log names the variable. Vercel sets `NODE_ENV=production`. Changes to environment variables need a new deployment.
+- **Secrets:** `JWT_PRIVATE_KEY` is set in the Vercel project for Production and Preview (`npm run -s keys:jwt`, then `vercel env add JWT_PRIVATE_KEY production` with the PEM on stdin; never in the repository). `GOOGLE_CLIENT_IDS` is added once the owner has created the Google OAuth client (task 2.4). The Vercel entrypoint trusts `X-Forwarded-For` for client IPs, because Vercel overwrites that header.
+- **Invalid environment:** if `DATABASE_URL` or `JWT_PRIVATE_KEY` is missing or invalid, every request returns `503` problem+json with `code: "NOT_CONFIGURED"`, and the function log names the variable. Vercel sets `NODE_ENV=production`. Changes to environment variables need a new deployment.
 - **Log warning:** `pg` prints a "SECURITY WARNING" about `sslmode=require` at start-up. It means `require` is treated as the stricter `verify-full` (certificate checked), which is what we want; nothing to fix.
 - **Check a build locally** with the same CLI version Vercel uses (shown at the top of its build log), from a copy of the repository so `.vercel/` and `.env.local` stay out of this checkout: `vercel link`, `vercel pull --environment=production`, `vercel build --prod`.
 - **Limits:** Vercel runs the HTTP API only. LiveKit (audio and video) cannot run on Vercel. The Hobby plan is for non-commercial use.
@@ -109,7 +135,7 @@ The owner connected this repository to a Vercel project, so every push to `main`
 
 ## Tests
 
-`npm test` runs unit tests and integration tests that use `app.inject()` against the real PostgreSQL database in `TEST_DATABASE_URL`. The global setup refuses to run unless the database name ends in `_test`. Locally the tests use your Homebrew/Postgres.app PostgreSQL; CI uses a PostgreSQL service (Testcontainers needs Docker and is CI-only).
+`npm test` runs unit tests and integration tests (a fresh `JWT_PRIVATE_KEY` is generated for every run in `vitest.config.ts`; each test uses its own emails and client IPs so rate-limit counters never collide) that use `app.inject()` against the real PostgreSQL database in `TEST_DATABASE_URL`. The global setup refuses to run unless the database name ends in `_test`. Locally the tests use your Homebrew/Postgres.app PostgreSQL; CI uses a PostgreSQL service (Testcontainers needs Docker and is CI-only).
 
 ## Dependency notes
 

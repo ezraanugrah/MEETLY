@@ -46,6 +46,8 @@ export interface AppErrorOptions {
   detail?: string;
   /** Extra problem members (RFC 9457 extensions), e.g. `checks` on `NOT_READY`. */
   extensions?: Record<string, unknown>;
+  /** Response headers to send with the problem, e.g. `Retry-After` or `WWW-Authenticate`. */
+  headers?: Record<string, string>;
   cause?: unknown;
 }
 
@@ -59,6 +61,7 @@ export class AppError extends Error {
   readonly title: string;
   readonly detail: string | undefined;
   readonly extensions: Readonly<Record<string, unknown>>;
+  readonly headers: Readonly<Record<string, string>>;
 
   constructor(options: AppErrorOptions) {
     super(options.detail ?? options.code, { cause: options.cause });
@@ -68,5 +71,6 @@ export class AppError extends Error {
     this.title = options.title ?? statusTitle(options.status);
     this.detail = options.detail;
     this.extensions = options.extensions ?? {};
+    this.headers = options.headers ?? {};
   }
 }

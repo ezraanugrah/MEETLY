@@ -18,7 +18,8 @@
     "test:watch": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
-    "db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy"
+    "db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
+    "keys:jwt": "node scripts/generate-jwt-key.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -26,6 +27,7 @@
     "fastify": "5.12.8",
     "fastify-plugin": "6.0.1",
     "fastify-type-provider-zod": "7.0.0",
+    "jose": "6.2.19",
     "zod": "4.6.7"
   },
   "devDependencies": {

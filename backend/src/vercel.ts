@@ -68,7 +68,9 @@ export function createVercelHandler(
   }
 
   const prisma = createPrismaClient(config.databaseUrl);
-  const app = buildApp(config, { prisma });
+  // Vercel's edge overwrites X-Forwarded-For with the real client IP, so it can be trusted
+  // (per-IP rate limits); the socket address would be Vercel's own.
+  const app = buildApp({ ...config, trustProxy: true }, { prisma });
   const ready = (async () => {
     await app.ready();
   })();

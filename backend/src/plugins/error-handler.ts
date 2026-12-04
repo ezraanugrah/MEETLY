@@ -116,6 +116,7 @@ async function errorHandler(app: FastifyInstance): Promise<void> {
     } else {
       request.log.info({ code: problem.code, status: problem.status }, 'request rejected');
     }
+    if (error instanceof AppError) reply.headers(error.headers);
     return reply.status(problem.status).type(PROBLEM_CONTENT_TYPE).send(problem);
   });
 

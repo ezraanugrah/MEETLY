@@ -151,7 +151,8 @@ CREATE TABLE guest_sessions (
   id                 uuid PRIMARY KEY DEFAULT uuidv7(),
   display_name       varchar(60) NOT NULL CHECK (length(btrim(display_name)) BETWEEN 1 AND 60),
   created_at         timestamptz NOT NULL DEFAULT now(),
-  expires_at         timestamptz NOT NULL           -- 24 h after creation
+  expires_at         timestamptz NOT NULL,          -- 24 h after creation
+  CHECK (expires_at > created_at)
 );
 
 CREATE TABLE refresh_tokens (
@@ -161,14 +162,25 @@ CREATE TABLE refresh_tokens (
   family_id          uuid NOT NULL,              -- all rotations of one login share a family
   token_hash         bytea NOT NULL UNIQUE,      -- SHA-256 of the opaque token
   device_label       varchar(80),                -- e.g. "Pixel 8", shown in "signed-in devices"
+  authenticated_at   timestamptz NOT NULL,       -- last password/Google sign-in in this family (auth_time)
   created_at         timestamptz NOT NULL DEFAULT now(),
   expires_at         timestamptz NOT NULL,
   revoked_at         timestamptz,
-  replaced_by_id     uuid REFERENCES refresh_tokens(id),
-  CHECK ((user_id IS NULL) <> (guest_session_id IS NULL))
+  replaced_by_id     uuid UNIQUE REFERENCES refresh_tokens(id) ON DELETE SET NULL,
+  CHECK ((user_id IS NULL) <> (guest_session_id IS NULL)),
+  CHECK (octet_length(token_hash) = 32)
 );
 CREATE INDEX ON refresh_tokens (user_id);
 CREATE INDEX ON refresh_tokens (family_id);
+
+-- Fixed-window rate-limit counters (serverless instances share no memory). The key is
+-- "<rule>:<hash of IP, email or user id>", never the raw value.
+CREATE TABLE rate_limit_counters (
+  key                text NOT NULL,
+  window_start       timestamptz NOT NULL,
+  count              integer NOT NULL CHECK (count > 0),
+  PRIMARY KEY (key, window_start)
+);
 
 CREATE TABLE password_reset_tokens (           -- Should-have (F-22)
   id                 uuid PRIMARY KEY DEFAULT uuidv7(),
@@ -332,6 +344,7 @@ With 9 × 10⁹ possible IDs, guessing a live meeting is impractical when combin
 | Host actions | `audit_events` | Abuse investigation | 90 days |
 | Webhook ids | `livekit_webhook_events` | Idempotency | 7 days |
 | Refresh tokens (hashed) | `refresh_tokens` | Sessions | Deleted 7 days after expiry or revocation |
+| Rate-limit counters (hashed IP, email or user id) | `rate_limit_counters` | Brute-force protection | Deleted after 1 day |
 | Chat messages, audio, video | **Not stored** | — | — |
 
 **Account deletion** (F-18): deletes the `users` row (cascades to identities, sessions, reset tokens), cancels the user's upcoming meetings, sets `host_user_id` to NULL on past meetings, and replaces the user's `display_name` in `meeting_members` with "Deleted user". This supports Indonesia's Personal Data Protection Law (UU No. 27/2022) and Google Play's account-deletion requirement.

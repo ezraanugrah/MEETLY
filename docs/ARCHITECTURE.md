@@ -357,6 +357,9 @@ Configuration for every environment comes from environment variables; `.env.exam
 | 019 | Compose text fields use the state-based API (`TextFieldState`, input/output transformations, `SecureTextField`) | The value-based fields are deprecated in Compose 1.13; output transformations keep the cursor right when formatting meeting IDs | Value-based `TextField` + `VisualTransformation` |
 | 020 | Dagger 2.61 runs with `kotlin-metadata-jvm` raised to the Kotlin version (2.5.0) on the KSP path | Dagger's own 2.3.21 cannot read Kotlin 2.5 metadata (build fails); remove when Dagger ships a newer one | Downgrade Kotlin (loses AGP 9.4 built-in Kotlin alignment) |
 | 021 | The API can also run as a Vercel Function through `backend/index.ts` (owner's trial, 2026-12-04) | Owner's choice; same code as the local server, free for non-commercial use | Container host only (ADR 003 plan) |
+| 022 | Sessions: stateless EdDSA access tokens (15 min, `jose`) + opaque refresh tokens stored as SHA-256, rotated in a transaction, reuse revokes the family ([adr/022](adr/022-sessions-and-tokens.md)) | No database read per request; theft of a refresh token is detected; implements ADR 006 | Database check on every request; long-lived JWTs; server sessions with cookies |
+| 023 | Rate limits as fixed-window counters in PostgreSQL ([adr/023](adr/023-rate-limits-in-postgresql.md)) | Serverless instances share no memory; no extra service (Redis) to run or pay for | In-memory limiter (useless on Vercel), Redis/Upstash, Vercel Firewall rules |
+| 024 | Password hashing with Node's built-in `crypto.argon2` (argon2id, PHC strings) ([adr/024](adr/024-argon2-from-node-crypto.md)) | No native addon to compile or allow in npm's install-script list; same algorithm and format as the `argon2` package | `argon2` npm package (native build), bcrypt, scrypt |
 
 Each ADR gets its own short file under `docs/adr/` when it is first implemented or changed.
 

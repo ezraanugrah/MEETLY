@@ -2,19 +2,20 @@
 
 | | |
 |---|---|
-| Document status | Phase 0 draft, waiting for owner approval |
+| Document status | Approved with Phase 0; auth and account endpoints (§3–4) implemented in Phase 2 |
 | Last updated | 2026-12-04 |
 | Base URL | `https://<api-domain>/v1` (development: `http://10.0.2.2:3000/v1` from the Android emulator) |
 | Format | JSON over HTTPS, UTF-8, `camelCase` fields, ISO-8601 UTC timestamps |
 | Related | [Database](DATABASE.md) · [Security](SECURITY.md) · [User Flow](USER_FLOW.md) · [Architecture](ARCHITECTURE.md) |
 
-The Meetly API manages accounts, meetings, membership and host controls, and issues **LiveKit access tokens**. Audio, video and chat never pass through this API: they go directly between the app and the LiveKit server. A machine-readable OpenAPI 3.1 file (`backend/openapi.yaml`) is produced in Phase 2 from the same schemas the server validates with, and contract tests keep this document, the OpenAPI file and the code in sync.
+The Meetly API manages accounts, meetings, membership and host controls, and issues **LiveKit access tokens**. Audio, video and chat never pass through this API: they go directly between the app and the LiveKit server. A machine-readable OpenAPI 3.1 file (`backend/openapi.yaml`) is produced in Phase 3 (task 3.6) from the same schemas the server validates with, and contract tests keep this document, the OpenAPI file and the code in sync.
 
 ## 1. Conventions
 
 ### Authentication
 - `Authorization: Bearer <accessToken>` on every endpoint except those marked **public**.
-- Access token: JWT signed with EdDSA (Ed25519), lifetime **15 minutes**. Claims: `sub` (user id or guest session id), `typ` (`user` | `guest`), `sid` (session family id), `iss`, `aud`, `iat`, `exp`.
+- Access token: JWT signed with EdDSA (Ed25519), header `typ: at+jwt` with a `kid`, lifetime **15 minutes**. Claims: `sub` (user id or guest session id), `typ` (`user` | `guest`), `sid` (session family id), `auth_time` (when the person last signed in with a password or Google in this session; kept across refreshes), `iss`, `aud`, `iat`, `exp`. A token stays valid until it expires, even after sign-out (at most 15 minutes); the refresh token stops working at once.
+- A missing or invalid access token answers `401 UNAUTHENTICATED` with `WWW-Authenticate: Bearer`; a guest calling a user-only endpoint gets `403 FORBIDDEN`.
 - Refresh token: opaque random 256-bit string, lifetime **30 days** for users and **24 hours** for guests, rotated on every use. Reuse of an old refresh token revokes the whole family (see [Security](SECURITY.md#3-authentication-and-sessions)).
 - Guests can only use: meeting lookup, join, join-request polling, rejoin, refresh, logout.
 
@@ -50,7 +51,7 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 | `MEETING_FULL` | 409 | Participant limit reached |
 | `MEETING_ENDED` | 410 | Meeting ended or cancelled |
 | `MEETING_LOCKED` | 423 | Host locked the meeting |
-| `RATE_LIMITED` | 429 | Too many requests; `Retry-After` header set |
+| `RATE_LIMITED` | 429 | Too many requests; `Retry-After` header set, and `retryAfterSeconds` in the body |
 | `LIVEKIT_UNAVAILABLE` | 503 | Media server unreachable |
 | `NOT_READY` | 503 | `/readyz`: a dependency (database, later LiveKit) is not reachable; `checks` lists each one |
 | `NOT_CONFIGURED` | 503 | The server's environment is invalid (e.g. `DATABASE_URL` missing on Vercel); details only in server logs |
@@ -111,7 +112,9 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 | `POST /auth/password/forgot` *(Should)* | public | `{ email }` | `202` always (no account enumeration) | `RATE_LIMITED` |
 | `POST /auth/password/reset` *(Should)* | public | `{ token, newPassword }` | `204` — revokes all sessions | `UNAUTHENTICATED` (bad/expired token) |
 
-Google sign-in: the app gets an ID token through Android Credential Manager; the server verifies signature, `aud` (our OAuth client id), `iss`, expiry and `email_verified`, then links by `sub`. An existing email/password account with the same verified email is linked automatically.
+Google sign-in: the app gets an ID token through Android Credential Manager; the server verifies signature (RS256, Google's keys), `aud` (one of our OAuth client ids, `GOOGLE_CLIENT_IDS`), `iss`, expiry and `email_verified`, then links by `sub`. An existing email/password account with the same email is linked automatically; if that account's email was never verified, its password is removed and its sessions are revoked (whoever registered the email before its owner loses access). Without `GOOGLE_CLIENT_IDS` the endpoint answers `503 NOT_CONFIGURED`.
+
+Registration and password change check the password rules ([Security §3](SECURITY.md#3-authentication-and-sessions)); a broken rule answers `400 VALIDATION_FAILED` with `errors: [{ "in": "body", "field": "password" | "newPassword", "message": … }]`. `POST /auth/password/change` answers `403 FORBIDDEN` for an account without a password (Google only).
 
 ## 4. Account endpoints
 
@@ -119,7 +122,9 @@ Google sign-in: the app gets an ID token through Android Credential Manager; the
 |---|---|---|---|---|
 | `GET /me` | user | — | `200 User` | — |
 | `PATCH /me` | user | `{ displayName?, avatarUrl? }` | `200 User` | `VALIDATION_FAILED` |
-| `DELETE /me` | user | `{ password? }` (required if the account has a password; Google-only accounts must have signed in within 10 min) | `204` | `INVALID_CREDENTIALS`, `FORBIDDEN` (re-authentication needed) |
+| `DELETE /me` | user | `{ password? }` (required if the account has a password; Google-only accounts must have signed in within 10 min) | `204` | `INVALID_CREDENTIALS`, `FORBIDDEN` with `reason: "REAUTHENTICATION_REQUIRED"` |
+
+An access token whose account was deleted answers `401 UNAUTHENTICATED` on these endpoints. `avatarUrl` must be an `https` URL (or `null` to clear it).
 
 ## 5. Meeting endpoints
 

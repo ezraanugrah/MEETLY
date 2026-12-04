@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
 
 // `npm test` starts Vitest with `node --env-file-if-exists=.env`; CI sets the variable directly.
@@ -8,6 +9,11 @@ if (!testDatabaseUrl) {
   );
 }
 
+// A fresh signing key for every test run: tests never need a real secret.
+const testJwtKey = generateKeyPairSync('ed25519')
+  .privateKey.export({ type: 'pkcs8', format: 'pem' })
+  .toString();
+
 export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
@@ -17,6 +23,9 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: testDatabaseUrl,
       LOG_LEVEL: 'silent',
+      JWT_PRIVATE_KEY: testJwtKey,
+      GOOGLE_CLIENT_IDS: '',
+      TRUST_PROXY: 'false',
     },
   },
 });

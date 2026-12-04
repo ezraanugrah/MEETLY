@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { type FastifyServerOptions } from 'fastify';
 import {
   serializerCompiler,
   validatorCompiler,
@@ -7,16 +7,36 @@ import {
 import type { AppConfig } from './config/env.js';
 import { createLogController, loggerOptions } from './lib/logger.js';
 import type { PrismaClient } from './lib/prisma.js';
+import { createTokenService } from './lib/tokens.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { createAuthService } from './modules/auth/auth.service.js';
+import { createGoogleVerifier, type GoogleVerifier } from './modules/auth/google.js';
+import { createSessionsRepository } from './modules/auth/sessions.repository.js';
+import { createUsersRepository } from './modules/auth/users.repository.js';
 import { createHealthRepository } from './modules/health/health.repository.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { createHealthService } from './modules/health/health.service.js';
 import { homeRoutes } from './modules/home/home.routes.js';
+import { meRoutes } from './modules/me/me.routes.js';
+import { createMeService } from './modules/me/me.service.js';
+import { createRateLimitRepository } from './modules/rate-limit/rate-limit.repository.js';
+import {
+  createRateLimiter,
+  type RateLimiterOptions,
+} from './modules/rate-limit/rate-limit.service.js';
+import { authenticatePlugin } from './plugins/authenticate.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { genReqId, requestIdPlugin } from './plugins/request-id.js';
 
 /** External dependencies, created by the caller (server.ts or a test) and closed by it. */
 export interface AppDeps {
   prisma: PrismaClient;
+  /** Tests: a verifier with local keys. Default: Google's keys, if client ids are configured. */
+  googleVerifier?: GoogleVerifier;
+  /** Tests: rate-limiter clock and housekeeping. */
+  rateLimiter?: RateLimiterOptions;
+  /** Tests: where log lines go (default: stdout). */
+  logStream?: NodeJS.WritableStream;
 }
 
 /** Health probes: called every few seconds, so their request lines are not logged. */
@@ -30,8 +50,13 @@ const BODY_LIMIT_BYTES = 64 * 1024;
  * config and dependencies and use `app.inject()`.
  */
 export function buildApp(config: AppConfig, deps: AppDeps) {
+  const logger = loggerOptions(config) as Exclude<
+    FastifyServerOptions['logger'],
+    boolean | undefined
+  >;
   const app = Fastify({
-    logger: loggerOptions(config),
+    logger: deps.logStream ? { ...logger, stream: deps.logStream } : logger,
+    trustProxy: config.trustProxy,
     genReqId,
     requestIdHeader: false,
     logController: createLogController(PROBE_ROUTES),
@@ -52,6 +77,26 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
   });
   app.register(healthRoutes, { healthService });
   app.register(homeRoutes, { healthService });
+
+  // Accounts and sessions (Phase 2).
+  const tokens = createTokenService(config.jwt);
+  const users = createUsersRepository(deps.prisma);
+  const sessions = createSessionsRepository(deps.prisma);
+  const rateLimiter = createRateLimiter(createRateLimitRepository(deps.prisma), deps.rateLimiter);
+  const google =
+    deps.googleVerifier ??
+    (config.googleClientIds.length > 0 ? createGoogleVerifier(config.googleClientIds) : undefined);
+  const authService = createAuthService({ users, sessions, tokens, google });
+  const meService = createMeService({ users });
+
+  app.register(authenticatePlugin, { tokens });
+  app.register(
+    async (v1) => {
+      v1.register(authRoutes, { authService, rateLimiter });
+      v1.register(meRoutes, { meService, rateLimiter });
+    },
+    { prefix: '/v1' },
+  );
 
   return app;
 }

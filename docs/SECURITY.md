@@ -49,7 +49,9 @@
 | Lifetimes | Users 30 days (sliding with rotation); guests 24 hours, not renewable beyond that |
 | Google sign-in | ID token verified server-side: signature, `aud` = our client id, `iss`, `exp`, `email_verified` |
 | Account enumeration | Login and password-reset responses do not reveal whether an email exists; registration does (unavoidable) but is rate-limited |
-| Logout | Revokes the refresh token family; "Sign out of all devices" revokes every family |
+| Logout | Revokes the refresh token family; "Sign out of all devices" revokes every family. Access tokens are not checked against the database, so one stays valid until it expires (at most 15 minutes) |
+| Account linking | Google sign-in links to an existing account with the same email. If that account's email was never verified, its password is removed and its sessions revoked first, so someone who registered the email before its owner cannot keep access (account pre-hijacking) |
+| Rate-limit storage | Counters in PostgreSQL keyed by a SHA-256 hash of the IP, email or user id (no raw personal data); behind Vercel the client IP comes from `X-Forwarded-For`, which Vercel overwrites |
 | Sensitive actions | Change password and delete account require the current password, or a Google sign-in within the last 10 minutes |
 | Brute force | Rate limits in [API §10](API_SPECIFICATION.md#10-rate-limits-initial-values-tuned-after-testing); progressive delay after 5 failed logins per account |
 
