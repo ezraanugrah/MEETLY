@@ -1,11 +1,13 @@
-import { AppError, validationFailed } from '../../lib/errors.js';
+import { validationFailed } from '../../lib/errors.js';
 import type { Language } from '../../lib/language.js';
 import { hashPassword as defaultHashPassword } from '../../lib/password.js';
 import type { AccessClaims } from '../../lib/tokens.js';
 import { isUuid } from '../../lib/uuid.js';
 import { unauthenticated } from '../auth/auth.service.js';
 import type { UsersRepository } from '../auth/users.repository.js';
+import type { JoinRequestsRepository } from './join-requests.repository.js';
 import { type RandomInt, withUniqueCode } from './meeting-code.js';
+import { forbidden, meetingEnded, meetingNotFound, notFound } from './meeting-errors.js';
 import type {
   ListCursor,
   MeetingChanges,
@@ -68,24 +70,15 @@ export function defaultMeetingTitle(displayName: string, language: Language): st
   return title.slice(0, 100);
 }
 
-const meetingNotFound = () =>
-  new AppError({ status: 404, code: 'NOT_FOUND', detail: 'Meeting not found.' });
-
-const forbidden = (detail: string) => new AppError({ status: 403, code: 'FORBIDDEN', detail });
-
-const meetingEnded = () =>
-  new AppError({
-    status: 410,
-    code: 'MEETING_ENDED',
-    title: 'Meeting has ended',
-    detail: 'This meeting has ended or was cancelled.',
-  });
-
-const isClosed = (meeting: MeetingRecord) =>
+export const isClosed = (meeting: MeetingRecord) =>
   meeting.status === 'ended' || meeting.status === 'cancelled';
 
 /** Visible to a user: they created it, or they are an admitted member (or the host) and not removed. */
-function canSee(meeting: MeetingRecord, member: MemberRecord | null, userId: string): boolean {
+export function canSee(
+  meeting: MeetingRecord,
+  member: MemberRecord | null,
+  userId: string,
+): boolean {
   if (
     member &&
     member.removedAt === null &&
@@ -99,12 +92,13 @@ function canSee(meeting: MeetingRecord, member: MemberRecord | null, userId: str
 /** Meetings: create, list, read, change, cancel, look up (docs/API_SPECIFICATION.md §5). */
 export function createMeetingsService(deps: {
   meetings: MeetingsRepository;
+  joinRequests: JoinRequestsRepository;
   users: UsersRepository;
   now?: () => Date;
   random?: RandomInt;
   hashPassword?: (password: string) => Promise<string>;
 }) {
-  const { meetings, users } = deps;
+  const { meetings, joinRequests, users } = deps;
   const now = deps.now ?? (() => new Date());
   const hashPassword = deps.hashPassword ?? defaultHashPassword;
 
@@ -126,11 +120,11 @@ export function createMeetingsService(deps: {
     auth: AccessClaims,
     meetingId: string,
   ): Promise<{ meeting: MeetingRecord; member: MemberRecord | null }> {
-    if (!isUuid(meetingId)) throw meetingNotFound();
+    if (!isUuid(meetingId)) throw notFound('Meeting not found.');
     const meeting = await meetings.findById(meetingId);
-    if (!meeting) throw meetingNotFound();
+    if (!meeting) throw notFound('Meeting not found.');
     const member = await meetings.findMemberForUser(meeting.id, auth.sub);
-    if (!canSee(meeting, member, auth.sub)) throw meetingNotFound();
+    if (!canSee(meeting, member, auth.sub)) throw notFound('Meeting not found.');
     return { meeting, member: member?.removedAt === null ? member : null };
   }
 
@@ -250,10 +244,16 @@ export function createMeetingsService(deps: {
       else if (options.password !== undefined) {
         changes.passwordHash = await hashPassword(options.password);
       }
-      // Phase 3.2: turning the waiting room off admits everyone waiting (FR-WAIT-04).
-
       const updated = await meetings.updateOpen(meeting.id, changes);
       if (!updated) throw meetingEnded();
+      // FR-WAIT-04: turning the waiting room off lets everyone who is waiting in.
+      if (meeting.waitingRoomEnabled && updated.waitingRoomEnabled === false && member) {
+        await joinRequests.admitAll(meeting.id, now(), null, {
+          actorMemberId: member.id,
+          action: 'join_request.admitted_all',
+          data: { reason: 'waiting_room_off' },
+        });
+      }
       return { meeting: updated, myRole: role };
     },
 
@@ -272,14 +272,7 @@ export function createMeetingsService(deps: {
       code: string,
     ): Promise<{ code: string; status: MeetingStatus; requiresPassword: boolean }> {
       const meeting = await meetings.findByCode(code);
-      if (!meeting) {
-        throw new AppError({
-          status: 404,
-          code: 'MEETING_NOT_FOUND',
-          title: 'Meeting not found',
-          detail: 'No meeting has this ID.',
-        });
-      }
+      if (!meeting) throw meetingNotFound();
       return {
         code: meeting.code,
         status: meeting.status,

@@ -17,6 +17,9 @@ function memoryRepository() {
       counters.set(id, count);
       return count;
     },
+    async count(key, windowStart) {
+      return counters.get(`${key}@${windowStart.toISOString()}`) ?? 0;
+    },
     async deleteBefore(cutoff) {
       deletes.push(cutoff);
       return 0;
@@ -87,5 +90,20 @@ describe('rate limiter', () => {
     });
     await limiter.consume([{ rule, subject: 'x' }]);
     expect(deletes).toEqual([new Date('2026-12-03T03:00:00Z')]);
+  });
+
+  it('check refuses once the limit is used up, without counting itself', async () => {
+    const now = new Date('2026-12-04T03:05:00Z');
+    const { repository, counters } = memoryRepository();
+    const limiter = createRateLimiter(repository, { now: () => now, cleanupProbability: 0 });
+    const hit = [{ rule, subject: 'meeting-1:user-1' }];
+
+    for (let i = 0; i < 5; i++) await limiter.check(hit);
+    expect(counters.size).toBe(0);
+
+    for (let i = 0; i < 3; i++) await limiter.consume(hit); // three failures
+    const error = await limiter.check(hit).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+    expect((error as AppError).headers['retry-after']).toBe('600');
   });
 });

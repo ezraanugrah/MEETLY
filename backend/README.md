@@ -56,7 +56,7 @@ Phase 2 adds accounts and sessions under `/v1` ([API §3–4](../docs/API_SPECIF
 | `POST /v1/auth/password/change` | user | Change the password; ends the other sessions |
 | `GET` / `PATCH` / `DELETE /v1/me` | user | Read, edit (display name, avatar URL) or delete the account |
 
-Phase 3 adds meetings ([API §5](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); joining, host controls and LiveKit follow in tasks 3.2–3.5:
+Phase 3 adds meetings and joining ([API §5–7](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); host controls, LiveKit and webhooks follow in tasks 3.3–3.5:
 
 | Route | Auth | What it does |
 |---|---|---|
@@ -66,6 +66,13 @@ Phase 3 adds meetings ([API §5](../docs/API_SPECIFICATION.md#5-meeting-endpoint
 | `PATCH /v1/meetings/{id}` | host (co-host: `options.locked` only) | Title, schedule, options, password (`null` removes it) |
 | `POST /v1/meetings/{id}/cancel` | host | Cancel an upcoming meeting |
 | `POST /v1/meetings/lookup` | user/guest | `{ code }` (spaces and dashes allowed) → `{ code, status, requiresPassword }` |
+| `POST /v1/meetings/join` | user/guest | `{ code, password?, displayName? }` → `200` with LiveKit credentials, or `202` waiting room |
+| `GET` / `DELETE /v1/join-requests/{id}` | user/guest (own request) | Poll the waiting room (credentials once admitted) / leave it |
+| `POST /v1/meetings/{id}/rejoin` | user/guest (admitted) | New LiveKit credentials |
+| `GET /v1/meetings/{id}/join-requests` | host, co-host | People waiting |
+| `POST /v1/meetings/{id}/join-requests/{requestId}/admit` · `/deny` · `…/admit-all` | host, co-host | Waiting-room decisions (audited) |
+
+Until LiveKit is configured (task 3.3), everything that would hand out LiveKit credentials answers `503 LIVEKIT_UNAVAILABLE`; the waiting room works without it.
 
 Rate limits (API §10) answer `429 RATE_LIMITED` with `Retry-After`. Health and the landing page:
 
@@ -93,7 +100,9 @@ src/
 ├─ modules/home/          GET / landing page (EN/ID) and its route
 ├─ modules/auth/          /v1/auth/*: routes · schemas · service · users and sessions repositories · Google verifier
 ├─ modules/me/            /v1/me: routes · service
-├─ modules/meetings/      /v1/meetings: routes · schemas · service · repository · meeting-code (ID generator)
+├─ modules/meetings/      /v1/meetings: meetings, joining and the waiting room (routes · schemas · services ·
+│                         repositories · meeting-code ID generator · lobby notices)
+├─ modules/livekit/       LiveKitGateway interface (the only door to LiveKit; real SDK in task 3.3)
 ├─ modules/rate-limit/    PostgreSQL fixed-window limiter (service · repository)
 └─ generated/prisma/      Prisma client (generated, gitignored)
 scripts/generate-jwt-key.mjs  prints a new JWT_PRIVATE_KEY
@@ -105,8 +114,8 @@ test/
 ├─ unit/                  env, errors, request id, logger redaction, landing page, passwords, tokens,
 │                         rate limiter, Google verifier, meeting codes and UUIDv7
 └─ integration/           health, landing page, users table, Vercel handler, every auth/account
-                          flow (FR-AUTH-01…06, FR-ACC-01, guests, Google) and every meetings rule,
-                          against PostgreSQL
+                          flow (FR-AUTH-01…06, FR-ACC-01, guests, Google), every meetings and join
+                          rule, against PostgreSQL; `test/fakes/livekit.ts` stands in for LiveKit
 ```
 
 ## Vercel (owner's trial, 2026-12-04)

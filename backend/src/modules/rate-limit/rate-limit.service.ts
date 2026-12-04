@@ -28,6 +28,13 @@ export const RATE_LIMITS = {
   /** Per account or guest session. */
   lookupPerSubject: { name: 'lookup:subject', limit: 30, windowSeconds: ONE_MINUTE },
   lookupPerIp: { name: 'lookup:ip', limit: 60, windowSeconds: ONE_MINUTE },
+  /** Per account or guest session. */
+  joinPerSubject: { name: 'join:subject', limit: 30, windowSeconds: ONE_MINUTE },
+  joinPerIp: { name: 'join:ip', limit: 60, windowSeconds: ONE_MINUTE },
+  /** Wrong meeting passwords, per meeting and caller (FR-PASS-01). Counted only on failure. */
+  meetingPasswordWrong: { name: 'meeting-password', limit: 5, windowSeconds: FIFTEEN_MINUTES },
+  /** Host and co-host actions, per member. */
+  hostControlPerMember: { name: 'host-control:member', limit: 60, windowSeconds: ONE_MINUTE },
 } as const satisfies Record<string, RateLimitRule>;
 
 export interface RateLimitHit {
@@ -39,6 +46,11 @@ export interface RateLimitHit {
 export interface RateLimiter {
   /** Counts one request against every rule; throws `429 RATE_LIMITED` if any is over its limit. */
   consume(hits: readonly RateLimitHit[]): Promise<void>;
+  /**
+   * Throws `429 RATE_LIMITED` if any rule has already used its whole limit, without counting.
+   * For limits that count only failures: check first, `consume` on failure.
+   */
+  check(hits: readonly RateLimitHit[]): Promise<void>;
 }
 
 export interface RateLimiterOptions {
@@ -69,18 +81,34 @@ export function createRateLimiter(
   const cleanupProbability = options.cleanupProbability ?? 0.01;
   const random = options.random ?? Math.random;
 
+  function windowOf(rule: RateLimitRule, time: Date) {
+    const windowMs = rule.windowSeconds * 1000;
+    const start = new Date(Math.floor(time.getTime() / windowMs) * windowMs);
+    const secondsLeft = Math.ceil((start.getTime() + windowMs - time.getTime()) / 1000);
+    return { start, secondsLeft: Math.max(secondsLeft, 1) };
+  }
+
+  function rateLimited(retryAfterSeconds: number): AppError {
+    return new AppError({
+      status: 429,
+      code: 'RATE_LIMITED',
+      title: 'Too many requests',
+      detail: 'Too many attempts. Try again later.',
+      extensions: { retryAfterSeconds },
+      headers: { 'retry-after': String(retryAfterSeconds) },
+    });
+  }
+
   return {
     async consume(hits) {
       const time = now();
       let retryAfterSeconds = 0;
 
       for (const { rule, subject } of hits) {
-        const windowMs = rule.windowSeconds * 1000;
-        const windowStart = new Date(Math.floor(time.getTime() / windowMs) * windowMs);
-        const count = await repository.hit(counterKey(rule, subject), windowStart);
+        const window = windowOf(rule, time);
+        const count = await repository.hit(counterKey(rule, subject), window.start);
         if (count > rule.limit) {
-          const secondsLeft = Math.ceil((windowStart.getTime() + windowMs - time.getTime()) / 1000);
-          retryAfterSeconds = Math.max(retryAfterSeconds, secondsLeft, 1);
+          retryAfterSeconds = Math.max(retryAfterSeconds, window.secondsLeft);
         }
       }
 
@@ -88,16 +116,19 @@ export function createRateLimiter(
         await repository.deleteBefore(new Date(time.getTime() - KEEP_COUNTERS_MS));
       }
 
-      if (retryAfterSeconds > 0) {
-        throw new AppError({
-          status: 429,
-          code: 'RATE_LIMITED',
-          title: 'Too many requests',
-          detail: 'Too many attempts. Try again later.',
-          extensions: { retryAfterSeconds },
-          headers: { 'retry-after': String(retryAfterSeconds) },
-        });
+      if (retryAfterSeconds > 0) throw rateLimited(retryAfterSeconds);
+    },
+
+    async check(hits) {
+      const time = now();
+      let retryAfterSeconds = 0;
+      for (const { rule, subject } of hits) {
+        const window = windowOf(rule, time);
+        const count = await repository.count(counterKey(rule, subject), window.start);
+        if (count >= rule.limit)
+          retryAfterSeconds = Math.max(retryAfterSeconds, window.secondsLeft);
       }
+      if (retryAfterSeconds > 0) throw rateLimited(retryAfterSeconds);
     },
   };
 }

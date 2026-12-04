@@ -60,6 +60,13 @@ export interface NewMeeting {
   now: Date;
 }
 
+/** A user (`userId`) or a guest (`guestSessionId`) joining a meeting. */
+export interface NewMember {
+  userId?: string;
+  guestSessionId?: string;
+  displayName: string;
+}
+
 export interface MeetingChanges {
   title?: string;
   scheduledStartAt?: Date;
@@ -96,6 +103,17 @@ export interface MeetingsRepository {
   findById(id: string): Promise<MeetingRecord | null>;
   findByCode(code: string): Promise<MeetingRecord | null>;
   findMemberForUser(meetingId: string, userId: string): Promise<MemberRecord | null>;
+  findMemberForGuest(meetingId: string, guestSessionId: string): Promise<MemberRecord | null>;
+  findMemberById(memberId: string): Promise<MemberRecord | null>;
+  /**
+   * Adds a person to a meeting (not admitted yet). If they became a member in a parallel
+   * request, returns that membership instead.
+   */
+  createMember(meetingId: string, person: NewMember, now: Date): Promise<MemberRecord>;
+  /** Marks the member admitted (once) and closes their pending waiting-room request as admitted. */
+  admitMember(memberId: string, now: Date): Promise<MemberRecord>;
+  /** LiveKit identities of the host and co-hosts who were not removed (waiting-room notices). */
+  listStaffIdentities(meetingId: string): Promise<string[]>;
   /**
    * Meetings the user created, or joined (admitted and not removed), newest-relevant first:
    * `upcoming` (upcoming and live) by start time ascending, `past` (ended and cancelled) by
@@ -228,6 +246,66 @@ export function createMeetingsRepository(prisma: PrismaClient): MeetingsReposito
     async findMemberForUser(meetingId, userId) {
       const row = await prisma.meetingMember.findFirst({ where: { meetingId, userId } });
       return row ? toMember(row) : null;
+    },
+
+    async findMemberForGuest(meetingId, guestSessionId) {
+      const row = await prisma.meetingMember.findFirst({ where: { meetingId, guestSessionId } });
+      return row ? toMember(row) : null;
+    },
+
+    async findMemberById(memberId) {
+      const row = await prisma.meetingMember.findUnique({ where: { id: memberId } });
+      return row ? toMember(row) : null;
+    },
+
+    async createMember(meetingId, person, now) {
+      const id = uuidv7(now.getTime());
+      try {
+        const row = await prisma.meetingMember.create({
+          data: {
+            id,
+            meetingId,
+            userId: person.userId ?? null,
+            guestSessionId: person.guestSessionId ?? null,
+            displayName: person.displayName,
+            livekitIdentity: `m_${id}`,
+          },
+        });
+        return toMember(row);
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        // One membership per person and meeting (partial unique index): a parallel join won.
+        const existing = await prisma.meetingMember.findFirst({
+          where: person.userId
+            ? { meetingId, userId: person.userId }
+            : { meetingId, guestSessionId: person.guestSessionId ?? null },
+        });
+        if (!existing) throw error;
+        return toMember(existing);
+      }
+    },
+
+    async admitMember(memberId, now) {
+      const row = await prisma.$transaction(async (tx) => {
+        await tx.meetingMember.updateMany({
+          where: { id: memberId, admittedAt: null },
+          data: { admittedAt: now },
+        });
+        await tx.joinRequest.updateMany({
+          where: { memberId, status: 'pending' },
+          data: { status: 'admitted', decidedAt: now },
+        });
+        return tx.meetingMember.findUniqueOrThrow({ where: { id: memberId } });
+      });
+      return toMember(row);
+    },
+
+    async listStaffIdentities(meetingId) {
+      const rows = await prisma.meetingMember.findMany({
+        where: { meetingId, role: { in: ['host', 'cohost'] }, removedAt: null },
+        select: { livekitIdentity: true },
+      });
+      return rows.map((row) => row.livekitIdentity);
     },
 
     async listForUser(userId, scope, limit, after) {

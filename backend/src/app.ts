@@ -17,8 +17,17 @@ import { createHealthRepository } from './modules/health/health.repository.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { createHealthService } from './modules/health/health.service.js';
 import { homeRoutes } from './modules/home/home.routes.js';
+import {
+  createUnconfiguredLiveKitGateway,
+  type LiveKitGateway,
+} from './modules/livekit/livekit.gateway.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
+import { joinRoutes } from './modules/meetings/join.routes.js';
+import { createJoinService } from './modules/meetings/join.service.js';
+import { createJoinRequestsRepository } from './modules/meetings/join-requests.repository.js';
+import { createLobbyService } from './modules/meetings/lobby.service.js';
+import { createLobbyNotifier } from './modules/meetings/lobby-notifier.js';
 import { createMeetingsRepository } from './modules/meetings/meetings.repository.js';
 import { meetingsRoutes } from './modules/meetings/meetings.routes.js';
 import { createMeetingsService } from './modules/meetings/meetings.service.js';
@@ -38,6 +47,11 @@ export interface AppDeps {
   googleVerifier?: GoogleVerifier;
   /** Tests: rate-limiter clock and housekeeping. */
   rateLimiter?: RateLimiterOptions;
+  /**
+   * LiveKit (Phase 3). Tests pass a fake. Default until task 3.3: a gateway that answers
+   * `503 LIVEKIT_UNAVAILABLE`, so no call pretends to start.
+   */
+  liveKit?: LiveKitGateway;
   /** Tests: where log lines go (default: stdout). */
   logStream?: NodeJS.WritableStream;
 }
@@ -92,10 +106,31 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
   const authService = createAuthService({ users, sessions, tokens, google });
   const meService = createMeService({ users });
 
-  // Meetings (Phase 3).
-  const meetingsService = createMeetingsService({
-    meetings: createMeetingsRepository(deps.prisma),
+  // Meetings, joining and the waiting room (Phase 3).
+  const meetings = createMeetingsRepository(deps.prisma);
+  const joinRequests = createJoinRequestsRepository(deps.prisma);
+  const liveKit = deps.liveKit ?? createUnconfiguredLiveKitGateway();
+  const notifyLobby = createLobbyNotifier({
+    meetings,
+    liveKit,
+    onError: (error, context) => app.log.warn({ err: error }, `${context} failed`),
+  });
+  const meetingsService = createMeetingsService({ meetings, joinRequests, users });
+  const joinService = createJoinService({
+    meetings,
+    joinRequests,
     users,
+    sessions,
+    liveKit,
+    rateLimiter,
+    notifyLobby,
+  });
+  const lobbyService = createLobbyService({
+    meetings,
+    joinRequests,
+    liveKit,
+    rateLimiter,
+    notifyLobby,
   });
 
   app.register(authenticatePlugin, { tokens });
@@ -104,6 +139,7 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
       v1.register(authRoutes, { authService, rateLimiter });
       v1.register(meRoutes, { meService, rateLimiter });
       v1.register(meetingsRoutes, { meetingsService, rateLimiter });
+      v1.register(joinRoutes, { joinService, lobbyService, rateLimiter });
     },
     { prefix: '/v1' },
   );

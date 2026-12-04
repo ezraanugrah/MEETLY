@@ -193,6 +193,16 @@ Server steps, in order — the first failing rule decides the response:
   "pollAfterMs": 2000 }
 ```
 
+Implemented in task 3.2 ([ADR 027](adr/027-join-flow-details.md)):
+- **Already in.** The host and members admitted earlier skip steps 4–6 (lock, password, waiting room) and go straight to step 7. Removed members are always refused (step 2).
+- **Membership.** It is created after steps 4–5 pass, so failed guesses leave no rows. Its display name is set then and does not change on later joins.
+- **Password (step 5).** A missing password answers `PASSWORD_REQUIRED` and is not counted. Each wrong one is counted. After 5 wrong in 15 minutes, every attempt by that caller for that meeting gets `429 RATE_LIMITED`, even with the right password.
+- **Denied.** After a host denies a request, the same person gets `403 JOIN_DENIED` with `retryAfterSeconds` for 5 minutes. After that, a new request is created.
+- **202 response.** `joinRequest` is the full JoinRequest object (§2).
+- **Same person, many calls.** Repeated or parallel joins reuse one membership and one pending request.
+- **Room (step 8).** Created with `maxParticipants`, `emptyTimeout` 300 s and `departureTimeout` 120 s.
+- **LiveKit unavailable.** If LiveKit cannot be reached, or the server has no LiveKit settings yet, the answer is `503 LIVEKIT_UNAVAILABLE` with `Retry-After`. The member is then not marked admitted.
+
 ### Waiting-room polling (owner of the request only)
 
 | Method & path | Success |
@@ -202,9 +212,15 @@ Server steps, in order — the first failing rule decides the response:
 
 The app polls every 2 s (honouring `pollAfterMs` and `Retry-After`) and stops when the status is final. Server-sent events may replace polling later without changing the resource.
 
+- **While pending,** the response also carries `pollAfterMs`.
+- **Once admitted,** it carries `meeting`, `member` and `livekit`, exactly as in a `200` join. It answers `410 MEETING_ENDED` if the meeting ended, `403 REMOVED_FROM_MEETING` if the person was removed, and `409 MEETING_FULL` if the room has no place.
+- **Expiry.** A pending request past its 10 minutes, or in a meeting that ended, is answered (and stored) as `expired`.
+- **Cancel.** `DELETE` on a request that is no longer pending changes nothing and still answers `204`.
+- **Privacy.** Another person's request answers `404 NOT_FOUND`.
+
 ### `POST /meetings/{meetingId}/rejoin` — admitted member
 
-Returns new LiveKit credentials for a member who was admitted earlier in this meeting and was not removed (after a full disconnect, app restart or expired token). Same errors as join steps 1, 2, 4 (lock does **not** block an already admitted member) and 7.
+Returns new LiveKit credentials for a member who was admitted earlier in this meeting and was not removed (after a full disconnect, app restart or expired token). Same errors as join steps 1, 2, 4 (lock does **not** block an already admitted member) and 7. Someone who is not a member gets `404 MEETING_NOT_FOUND`; a member who was never admitted gets `403 FORBIDDEN`. The response is the same as a `200` join.
 
 ## 7. Host controls
 
@@ -226,6 +242,16 @@ All require the caller to be **host or co-host** of the meeting unless marked *h
 | `POST /meetings/{id}/end` *(host only)* | — | Deletes the LiveKit room (everyone disconnected), status `ended` | |
 
 Locking and unlocking use `PATCH /meetings/{id}` with `{ "options": { "locked": true } }`.
+
+Waiting-room endpoints (implemented in task 3.2):
+- **Responses.**
+  - The list answers `{ items: JoinRequest[] }`, oldest first.
+  - Admit and deny answer `{ joinRequest }`. Repeating a decision, or deciding on a request that is cancelled or expired, returns its current state and writes nothing.
+  - Admit-all answers `{ admitted, pending }`.
+- **Who may call.** Guests and participants get `403 FORBIDDEN`. People who cannot see the meeting get `404 NOT_FOUND`. A request of another meeting is `404`. Admit, deny and admit-all on an ended meeting get `410`.
+- **Rate limit.** Host controls are limited to 60 per minute per member.
+- **Audit events.** `join_request.admitted`, `join_request.denied` and `join_request.admitted_all` (with counts).
+- **Waiting room turned off.** `PATCH` with `waitingRoomEnabled: false` admits everyone waiting (FR-WAIT-04).
 
 ## 8. LiveKit integration contract
 
