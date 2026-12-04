@@ -106,6 +106,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 ## Change log
 
+- **2026-12-04** — Backend: landing page at `/` (owner asked; the repository's website link points to the Vercel address) instead of a 404: English/Indonesian, live database status, links to the checks and GitHub. 76 backend tests.
 - **2026-12-04** — Vercel trial working: Neon Postgres (Free, Singapore) connected through the Vercel Marketplace, migrations applied, function moved to `sin1`.
 - **2026-12-04** — Vercel trial: fixed the failed deployment (`TS2688` from Vercel's temporary tsconfig; wrong entrypoint `src/app.ts`) with `typeRoots` and `backend/index.ts`; ADR 021. A hosted database is still needed.
 - **2026-12-04** — Tasks 1.2–1.4: Android project skeleton, design system with Design Catalog, Onboarding, 🎭 mock Login and Home; tasks 1.6–1.7: GitHub Actions CI and Dependabot. Laptop web app added to the roadmap as Phase 6 (decision 9, waiting for the owner).

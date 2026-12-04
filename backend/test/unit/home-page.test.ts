@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { pickLanguage, renderHomePage } from '../../src/modules/home/home.page.js';
+
+describe('pickLanguage', () => {
+  it('uses ?lang= when given', () => {
+    expect(pickLanguage('id-ID,id;q=0.9', 'en')).toBe('en');
+    expect(pickLanguage('en-US', 'id')).toBe('id');
+  });
+
+  it('follows Accept-Language by quality, then order', () => {
+    expect(pickLanguage('id-ID,id;q=0.9,en-US;q=0.8', undefined)).toBe('id');
+    expect(pickLanguage('en-US,en;q=0.9,id;q=0.8', undefined)).toBe('en');
+    expect(pickLanguage('fr-FR,id;q=0.7,en;q=0.5', undefined)).toBe('id');
+    expect(pickLanguage('en;q=0.4,id;q=0.6', undefined)).toBe('id');
+  });
+
+  it('falls back to English', () => {
+    expect(pickLanguage(undefined, undefined)).toBe('en');
+    expect(pickLanguage('fr,de;q=0.8', undefined)).toBe('en');
+    expect(pickLanguage('id;q=0', undefined)).toBe('en');
+    expect(pickLanguage('*', undefined)).toBe('en');
+  });
+});
+
+describe('renderHomePage', () => {
+  it('renders English with a connected database', () => {
+    const html = renderHomePage({ lang: 'en', database: 'ok' });
+    expect(html).toMatch(/^<!doctype html>/);
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('Server online');
+    expect(html).toContain('<dd class="ok">Connected</dd>');
+    expect(html).toContain('href="/?lang=id"');
+    expect(html).toContain('https://github.com/ezraanugrah/MEETLY');
+  });
+
+  it('renders Indonesian and shows an unreachable database', () => {
+    const html = renderHomePage({ lang: 'id', database: 'error' });
+    expect(html).toContain('<html lang="id">');
+    expect(html).toContain('Server aktif');
+    expect(html).toContain('<dd class="bad">Tidak terjangkau</dd>');
+    expect(html).toContain('href="/?lang=en"');
+  });
+
+  it('loads nothing from other sites (no scripts, fonts or images)', () => {
+    const html = renderHomePage({ lang: 'en', database: 'ok' });
+    expect(html).not.toMatch(/<script|<link|<img|@import|url\(/i);
+  });
+});

@@ -10,6 +10,7 @@ import type { PrismaClient } from './lib/prisma.js';
 import { createHealthRepository } from './modules/health/health.repository.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { createHealthService } from './modules/health/health.service.js';
+import { homeRoutes } from './modules/home/home.routes.js';
 import { errorHandlerPlugin } from './plugins/error-handler.js';
 import { genReqId, requestIdPlugin } from './plugins/request-id.js';
 
@@ -50,6 +51,7 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
     // Phase 3: livekit: () => liveKitGateway.ping(),
   });
   app.register(healthRoutes, { healthService });
+  app.register(homeRoutes, { healthService });
 
   return app;
 }

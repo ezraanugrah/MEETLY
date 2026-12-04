@@ -44,6 +44,7 @@ npm run dev               # http://localhost:3000/healthz
 |---|---|
 | `GET /healthz` | `200 {"status":"ok"}` — process is alive |
 | `GET /readyz` | `200 {"status":"ready","checks":{"database":"ok"}}`, or `503` problem+json with `code: "NOT_READY"` and `checks` |
+| `GET /` | Landing page for browsers (English/Indonesian, live database status, links); JSON for other clients. Self-contained HTML (no scripts or external files) with a strict `Content-Security-Policy` |
 
 Every response carries `X-Request-Id` (a well-formed incoming value is reused, otherwise a UUID is generated). Errors are RFC 9457 `application/problem+json` with `type`, `title`, `status`, `code`, `detail`, `requestId` (and `errors[]` for `VALIDATION_FAILED`). Unexpected errors return a generic `500 INTERNAL`; details only go to the logs.
 
@@ -59,14 +60,15 @@ src/
 ├─ plugins/               request id, problem-details error + 404 handlers
 ├─ lib/                   errors, logger (pino redaction), Prisma client factory, timeouts
 ├─ modules/health/        routes · schemas · service · repository
+├─ modules/home/          GET / landing page (EN/ID) and its route
 └─ generated/prisma/      Prisma client (generated, gitignored)
 prisma/
 ├─ schema.prisma          models (camelCase fields mapped to snake_case columns)
 └─ migrations/            SQL migrations (committed, reviewed)
 test/
 ├─ global-setup.ts        applies migrations to the test database
-├─ unit/                  env, errors, request id, logger redaction
-└─ integration/           health endpoints, the users table and the Vercel handler, against PostgreSQL
+├─ unit/                  env, errors, request id, logger redaction, landing page
+└─ integration/           health endpoints, landing page, the users table and the Vercel handler, against PostgreSQL
 ```
 
 ## Vercel (owner's trial, 2026-12-04)

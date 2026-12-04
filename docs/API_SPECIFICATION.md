@@ -248,6 +248,7 @@ Removal and meeting end are signalled by LiveKit's own disconnect reasons (parti
 |---|---|---|
 | `GET /healthz` | public | `200 { "status": "ok" }` — process is alive |
 | `GET /readyz` | public | `200` when PostgreSQL and the LiveKit API answer; `503` otherwise |
+| `GET /` | public | Browsers (`Accept: text/html`): landing page in English or Indonesian (`Accept-Language`, or `?lang=en\|id`) with the live database status and links to the checks and the source code. Other clients: `200 { "name": "Meetly API", "status": "ok", "checks": {…}, "links": {…} }` |
 
 ## 10. Rate limits (initial values, tuned after testing)
 
