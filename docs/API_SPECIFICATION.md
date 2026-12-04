@@ -1,0 +1,260 @@
+# Meetly — API Specification (v1)
+
+| | |
+|---|---|
+| Document status | Phase 0 draft, waiting for owner approval |
+| Last updated | 2026-12-04 |
+| Base URL | `https://<api-domain>/v1` (development: `http://10.0.2.2:3000/v1` from the Android emulator) |
+| Format | JSON over HTTPS, UTF-8, `camelCase` fields, ISO-8601 UTC timestamps |
+| Related | [Database](DATABASE.md) · [Security](SECURITY.md) · [User Flow](USER_FLOW.md) · [Architecture](ARCHITECTURE.md) |
+
+The Meetly API manages accounts, meetings, membership and host controls, and issues **LiveKit access tokens**. Audio, video and chat never pass through this API: they go directly between the app and the LiveKit server. A machine-readable OpenAPI 3.1 file (`backend/openapi.yaml`) is produced in Phase 2 from the same schemas the server validates with, and contract tests keep this document, the OpenAPI file and the code in sync.
+
+## 1. Conventions
+
+### Authentication
+- `Authorization: Bearer <accessToken>` on every endpoint except those marked **public**.
+- Access token: JWT signed with EdDSA (Ed25519), lifetime **15 minutes**. Claims: `sub` (user id or guest session id), `typ` (`user` | `guest`), `sid` (session family id), `iss`, `aud`, `iat`, `exp`.
+- Refresh token: opaque random 256-bit string, lifetime **30 days** for users and **24 hours** for guests, rotated on every use. Reuse of an old refresh token revokes the whole family (see [Security](SECURITY.md#3-authentication-and-sessions)).
+- Guests can only use: meeting lookup, join, join-request polling, rejoin, refresh, logout.
+
+### Errors — RFC 9457 problem details
+
+```http
+HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://meetly.app/problems/meeting-full",
+  "title": "Meeting is full",
+  "status": 409,
+  "code": "MEETING_FULL",
+  "detail": "This meeting already has 10 participants.",
+  "requestId": "01JD9V…"
+}
+```
+
+The app shows its own translated message based on `code`; `detail` is for logs and developers.
+
+| `code` | HTTP | Meaning |
+|---|---|---|
+| `VALIDATION_FAILED` | 400 | Body or query is invalid; `errors[]` lists fields |
+| `UNAUTHENTICATED` | 401 | Missing, expired or invalid access token |
+| `INVALID_CREDENTIALS` | 401 | Wrong email or password |
+| `PASSWORD_REQUIRED` / `PASSWORD_INVALID` | 401 | Meeting password missing / wrong |
+| `FORBIDDEN` | 403 | Authenticated but not allowed (e.g. guest creating a meeting, participant using host controls) |
+| `REMOVED_FROM_MEETING` | 403 | The host removed this member; rejoin blocked |
+| `JOIN_DENIED` | 403 | The host denied the waiting-room request |
+| `NOT_FOUND` / `MEETING_NOT_FOUND` | 404 | Resource does not exist or is not visible to the caller |
+| `EMAIL_TAKEN` | 409 | Registration with an existing email |
+| `MEETING_FULL` | 409 | Participant limit reached |
+| `MEETING_ENDED` | 410 | Meeting ended or cancelled |
+| `MEETING_LOCKED` | 423 | Host locked the meeting |
+| `RATE_LIMITED` | 429 | Too many requests; `Retry-After` header set |
+| `LIVEKIT_UNAVAILABLE` | 503 | Media server unreachable |
+| `INTERNAL` | 500 | Unexpected error (details only in server logs) |
+
+### Other conventions
+- Every response carries `X-Request-Id`; the app logs it with errors.
+- Lists use cursor pagination: `?limit=20&cursor=<opaque>` → `{ "items": [...], "nextCursor": "…" | null }`.
+- Join is safe to retry: a repeated call reuses the caller's membership and pending waiting-room request instead of creating new ones. The app does not retry create-meeting automatically.
+- Clients must ignore unknown fields. Breaking changes go to `/v2`.
+- Meeting codes are accepted as `1234567890`, `123 456 7890` or `123-456-7890` and returned as `"1234567890"`; the app formats them for display.
+
+## 2. Shared objects
+
+```jsonc
+// User
+{ "id": "0193…", "email": "ezra@example.com", "displayName": "Ezra Pratama",
+  "avatarUrl": null, "hasPassword": true, "providers": ["google"], "createdAt": "2026-12-04T03:00:00Z" }
+
+// Guest
+{ "id": "0193…", "displayName": "Tamu Rapat", "expiresAt": "2026-12-05T03:00:00Z" }
+
+// Tokens
+{ "accessToken": "eyJ…", "accessTokenExpiresAt": "…", "refreshToken": "rt_…", "refreshTokenExpiresAt": "…" }
+
+// Meeting (as seen by its host; members see the same without passwordSet details)
+{ "id": "0193…", "code": "1234567890", "title": "Team Sync",
+  "kind": "instant", "status": "live",
+  "scheduledStartAt": null, "durationMinutes": null, "startedAt": "…", "endedAt": null,
+  "options": { "waitingRoomEnabled": true, "passwordSet": true, "muteOnEntry": false,
+               "allowScreenShare": true, "locked": false, "maxParticipants": 10 },
+  "host": { "displayName": "Ezra Pratama" }, "myRole": "host" }
+
+// Member
+{ "id": "0193…", "displayName": "Alya Salsabila", "role": "cohost", "isGuest": false,
+  "livekitIdentity": "m_0193…", "admittedAt": "…" }
+
+// JoinRequest
+{ "id": "0193…", "status": "pending", "displayName": "Rizky Hidayat", "isGuest": true,
+  "createdAt": "…", "expiresAt": "…" }
+
+// LiveKitCredentials
+{ "url": "wss://<livekit-host>", "token": "eyJ…", "expiresAt": "…" }
+```
+
+## 3. Auth endpoints
+
+| Method & path | Auth | Body | Success | Errors |
+|---|---|---|---|---|
+| `POST /auth/register` | public | `{ email, password, displayName }` | `201 { user, tokens }` | `VALIDATION_FAILED`, `EMAIL_TAKEN`, `RATE_LIMITED` |
+| `POST /auth/login` | public | `{ email, password, deviceLabel? }` | `200 { user, tokens }` | `INVALID_CREDENTIALS`, `RATE_LIMITED` |
+| `POST /auth/google` | public | `{ idToken, deviceLabel? }` | `200 { user, tokens, isNewUser }` | `INVALID_CREDENTIALS` (token not valid for our client id), `RATE_LIMITED` |
+| `POST /auth/guest` | public | `{ displayName }` | `201 { guest, tokens }` | `VALIDATION_FAILED`, `RATE_LIMITED` |
+| `POST /auth/refresh` | public | `{ refreshToken }` | `200 { tokens }` | `UNAUTHENTICATED` (expired, revoked or reused) |
+| `POST /auth/logout` | user/guest | `{ refreshToken }` | `204` | — |
+| `POST /auth/logout-all` | user | — | `204` — revokes every session of the user | — |
+| `POST /auth/password/change` | user | `{ currentPassword, newPassword }` | `204` — revokes other sessions | `INVALID_CREDENTIALS` |
+| `POST /auth/password/forgot` *(Should)* | public | `{ email }` | `202` always (no account enumeration) | `RATE_LIMITED` |
+| `POST /auth/password/reset` *(Should)* | public | `{ token, newPassword }` | `204` — revokes all sessions | `UNAUTHENTICATED` (bad/expired token) |
+
+Google sign-in: the app gets an ID token through Android Credential Manager; the server verifies signature, `aud` (our OAuth client id), `iss`, expiry and `email_verified`, then links by `sub`. An existing email/password account with the same verified email is linked automatically.
+
+## 4. Account endpoints
+
+| Method & path | Auth | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /me` | user | — | `200 User` | — |
+| `PATCH /me` | user | `{ displayName?, avatarUrl? }` | `200 User` | `VALIDATION_FAILED` |
+| `DELETE /me` | user | `{ password? }` (required if the account has a password; Google-only accounts must have signed in within 10 min) | `204` | `INVALID_CREDENTIALS`, `FORBIDDEN` (re-authentication needed) |
+
+## 5. Meeting endpoints
+
+| Method & path | Auth | Body / query | Success | Errors |
+|---|---|---|---|---|
+| `POST /meetings` | user | `{ kind: "instant" \| "scheduled", title?, scheduledStartAt?, durationMinutes?, options: { waitingRoomEnabled, password?, muteOnEntry, allowScreenShare } }` | `201 Meeting` (caller becomes host) | `VALIDATION_FAILED`, `FORBIDDEN` (guest) |
+| `GET /meetings` | user | `?scope=upcoming\|past&limit&cursor` | `200 { items: Meeting[], nextCursor }` — meetings the user hosts or joined | — |
+| `GET /meetings/{meetingId}` | member | — | `200 Meeting` | `NOT_FOUND` |
+| `PATCH /meetings/{meetingId}` | host (co-host: `locked` only) | `{ title?, scheduledStartAt?, durationMinutes?, options?: { waitingRoomEnabled?, password? (null removes), muteOnEntry?, allowScreenShare?, locked? } }` | `200 Meeting` | `FORBIDDEN`, `MEETING_ENDED` |
+| `POST /meetings/{meetingId}/cancel` | host | — | `200 Meeting` (status `cancelled`) | `FORBIDDEN`, `MEETING_ENDED` (already live/ended) |
+| `POST /meetings/lookup` | user/guest | `{ code }` | `200 { code, status, requiresPassword }` | `MEETING_NOT_FOUND`, `RATE_LIMITED` |
+
+Title defaults: instant meetings get "Rapat {displayName}" / "{displayName}'s meeting" in the creator's language.
+
+## 6. Joining
+
+### `POST /meetings/join` — user or guest
+
+```jsonc
+// request
+{ "code": "123 456 7890", "displayName": "Rizky", "password": "••••••" }
+```
+
+`displayName` is optional for users (defaults to their profile name) and ignored for guests (the guest session name is used).
+
+Server steps, in order — the first failing rule decides the response:
+
+1. Find the meeting by code → `MEETING_NOT_FOUND`; status `ended`/`cancelled` → `MEETING_ENDED`.
+2. Find or create the caller's `meeting_member`; if `removed_at` is set → `REMOVED_FROM_MEETING`.
+3. Host of the meeting → skip to step 7.
+4. `locked` → `MEETING_LOCKED`.
+5. Password set and wrong/missing → `PASSWORD_REQUIRED` / `PASSWORD_INVALID` (counted for rate limiting).
+6. Waiting room on and member not yet admitted → create a pending join request, notify hosts and co-hosts over LiveKit (topic `meetly.lobby`), return **202**.
+7. Room already has `maxParticipants` connected → `MEETING_FULL`.
+8. Ensure the LiveKit room exists (`createRoom` with `maxParticipants`, `emptyTimeout`, `departureTimeout`), mark member admitted, return **200** with LiveKit credentials.
+
+```jsonc
+// 200 OK — connect now
+{ "status": "admitted",
+  "meeting": { "id": "…", "code": "1234567890", "title": "Team Sync", "options": { "muteOnEntry": false, "allowScreenShare": true } },
+  "member": { "id": "…", "role": "participant", "livekitIdentity": "m_0193…" },
+  "livekit": { "url": "wss://…", "token": "eyJ…", "expiresAt": "…" } }
+
+// 202 Accepted — wait
+{ "status": "waiting",
+  "meeting": { "id": "…", "title": "Team Sync" },
+  "joinRequest": { "id": "…", "status": "pending", "expiresAt": "…" },
+  "pollAfterMs": 2000 }
+```
+
+### Waiting-room polling (owner of the request only)
+
+| Method & path | Success |
+|---|---|
+| `GET /join-requests/{requestId}` | `200 { joinRequest, livekit? }` — `livekit` present only when `status = admitted` (and the room has space; otherwise `409 MEETING_FULL`) |
+| `DELETE /join-requests/{requestId}` | `204` — cancels a pending request |
+
+The app polls every 2 s (honouring `pollAfterMs` and `Retry-After`) and stops when the status is final. Server-sent events may replace polling later without changing the resource.
+
+### `POST /meetings/{meetingId}/rejoin` — admitted member
+
+Returns new LiveKit credentials for a member who was admitted earlier in this meeting and was not removed (after a full disconnect, app restart or expired token). Same errors as join steps 1, 2, 4 (lock does **not** block an already admitted member) and 7.
+
+## 7. Host controls
+
+All require the caller to be **host or co-host** of the meeting unless marked *host only*. Every successful call writes an `audit_events` row.
+
+| Method & path | Body | Effect | Notes |
+|---|---|---|---|
+| `GET /meetings/{id}/join-requests?status=pending` | — | List waiting people | |
+| `POST /meetings/{id}/join-requests/{requestId}/admit` | — | Admit one | |
+| `POST /meetings/{id}/join-requests/{requestId}/deny` | — | Deny one | |
+| `POST /meetings/{id}/join-requests/admit-all` | — | Admit all pending (up to free capacity) | Returns admitted and still-pending counts |
+| `GET /meetings/{id}/members` | — | Members with roles | Live mic/camera state comes from LiveKit on the device |
+| `POST /meetings/{id}/members/{memberId}/mute` | `{ source: "microphone" \| "camera" }` | Server mutes that published track | Cannot target the host; co-hosts cannot target co-hosts |
+| `POST /meetings/{id}/mute-all` | `{ source: "microphone" }` | Mute every participant's mic except host and co-hosts | |
+| `POST /meetings/{id}/members/{memberId}/ask-unmute` | `{ source }` | Sends a prompt to that participant (topic `meetly.control`) | Nobody can be unmuted by someone else |
+| `POST /meetings/{id}/members/{memberId}/remove` | — | Disconnects the participant and blocks rejoin | |
+| `PATCH /meetings/{id}/members/{memberId}` *(host only)* | `{ role: "cohost" \| "participant" }` | Change role; LiveKit participant attributes updated so every device shows the new badge | |
+| `POST /meetings/{id}/transfer-host` *(host only)* | `{ memberId }` | Caller becomes co-host, target becomes host | |
+| `POST /meetings/{id}/end` *(host only)* | — | Deletes the LiveKit room (everyone disconnected), status `ended` | |
+
+Locking and unlocking use `PATCH /meetings/{id}` with `{ "options": { "locked": true } }`.
+
+## 8. LiveKit integration contract
+
+### Access token issued by the API
+
+| Field | Value |
+|---|---|
+| `identity` | `member.livekitIdentity` (`m_<memberId>`) — never the user id or email |
+| `name` | Member display name |
+| `ttl` | 10 minutes (only needed to connect; LiveKit refreshes tokens for connected participants) |
+| `attributes` | `{ "role": "host" \| "cohost" \| "participant", "memberId": "…", "guest": "true" \| "false" }` |
+| Grants | `roomJoin: true`, `room: meeting.livekitRoomName`, `canSubscribe: true`, `canPublish: true`, `canPublishData: true`, `canPublishSources: ["camera", "microphone"]` (+ `"screen_share"` when the meeting allows it), `canUpdateOwnMetadata: false`, `roomAdmin: false`, `hidden: false` |
+
+All grants are set explicitly because LiveKit grants permissions that a token leaves out. Clients never receive `roomAdmin`; host actions always go through this API, which calls the LiveKit server API with the API secret.
+
+### Data topics on the LiveKit connection
+
+| Topic | Direction | Payload |
+|---|---|---|
+| `lk.chat` | participant → everyone, or → one identity (private) | LiveKit text stream (chat). Compatible with LiveKit's own chat components, which helps testing with the LiveKit web example |
+| `meetly.lobby` | API → host and co-hosts | `{ "type": "join_request.created" \| "join_request.updated", "joinRequest": JoinRequest }` |
+| `meetly.control` | API → one participant | `{ "type": "ask_unmute", "source": "microphone" }` |
+
+Removal and meeting end are signalled by LiveKit's own disconnect reasons (participant removed / room deleted); the app maps them to translated messages.
+
+### Webhook — `POST /webhooks/livekit` (public, signed)
+
+- Verified with the LiveKit SDK's `WebhookReceiver` against the raw request body (`Content-Type: application/webhook+json`) and the `Authorization` header; invalid signature → `401`.
+- Idempotent through `livekit_webhook_events` (duplicate ids return `200` without side effects).
+- Handled events:
+
+| Event | Action |
+|---|---|
+| `room_started` | Meeting `upcoming → live`, set `started_at` |
+| `room_finished` | Meeting `→ ended`, set `ended_at`, expire pending join requests |
+| `participant_joined` | Insert `participant_sessions` row |
+| `participant_left`, `participant_connection_aborted` | Set `left_at`; if the host left without ending, promote a co-host (see [User Flow §6](USER_FLOW.md#leaving-as-host)) |
+| `track_published`, `track_unpublished` | Ignored in the MVP |
+
+## 9. Health
+
+| Method & path | Auth | Response |
+|---|---|---|
+| `GET /healthz` | public | `200 { "status": "ok" }` — process is alive |
+| `GET /readyz` | public | `200` when PostgreSQL and the LiveKit API answer; `503` otherwise |
+
+## 10. Rate limits (initial values, tuned after testing)
+
+| Scope | Limit |
+|---|---|
+| `POST /auth/login`, `/auth/register` | 10 / 15 min per IP and per email |
+| `POST /auth/guest` | 10 / hour per IP |
+| `POST /meetings/lookup`, `/meetings/join` | 30 / min per account or guest, 60 / min per IP |
+| Wrong meeting password | 5 per meeting per caller per 15 min |
+| `POST /auth/password/forgot` | 3 / hour per email |
+| Host-control endpoints | 60 / min per member |
+| Everything else | 300 / min per account |
