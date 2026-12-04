@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -40,7 +43,7 @@ import io.github.ezraanugrah.meetly.core.designsystem.component.MeetingCard
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyAccent
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyNavItem
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyNavigationBar
-import io.github.ezraanugrah.meetly.core.designsystem.component.MockUiBanner
+import io.github.ezraanugrah.meetly.core.designsystem.component.EmptyState
 import io.github.ezraanugrah.meetly.core.designsystem.component.SectionHeader
 import io.github.ezraanugrah.meetly.core.designsystem.icon.MeetlyIcons
 import io.github.ezraanugrah.meetly.core.designsystem.theme.MeetlyTheme
@@ -48,24 +51,26 @@ import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import io.github.ezraanugrah.meetly.core.designsystem.R as DesignR
 
 @Composable
-fun HomeRoute(modifier: Modifier = Modifier, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeRoute(onOpenProfile: () -> Unit, modifier: Modifier = Modifier, viewModel: HomeViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(state = state, modifier = modifier)
+    HomeScreen(state = state, onOpenProfile = onOpenProfile, modifier = modifier)
 }
 
-/** Dashboard (reference screen 3). 🎭 Mock UI in Phase 1: actions show "not available yet". */
+/**
+ * Dashboard (reference screen 3) for the signed-in user. Meeting actions arrive with the
+ * meetings API (Phase 3); until then they say so instead of pretending.
+ */
 @Composable
-fun HomeScreen(state: HomeUiState, modifier: Modifier = Modifier) {
+fun HomeScreen(state: HomeUiState, onOpenProfile: () -> Unit, modifier: Modifier = Modifier) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val notAvailable = stringResource(DesignR.string.ds_preview_not_available)
+    val meetingsLater = stringResource(R.string.home_meetings_coming_soon)
     val showNotAvailable: () -> Unit = {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(notAvailable)
+            snackbar.showSnackbar(meetingsLater)
         }
     }
     // The configuration follows the in-app language choice (AppCompat per-app locales).
@@ -82,7 +87,12 @@ fun HomeScreen(state: HomeUiState, modifier: Modifier = Modifier) {
                     MeetlyNavItem(stringResource(R.string.home_nav_profile), MeetlyIcons.Person, MeetlyIcons.PersonFilled),
                 ),
                 selectedIndex = 0,
-                onSelect = { index -> if (index != 0) showNotAvailable() },
+                onSelect = { index ->
+                    when (index) {
+                        1 -> showNotAvailable()
+                        2 -> onOpenProfile()
+                    }
+                },
             )
         },
     ) { padding ->
@@ -93,8 +103,7 @@ fun HomeScreen(state: HomeUiState, modifier: Modifier = Modifier) {
             contentPadding = PaddingValues(horizontal = MeetlyTheme.spacing.screen, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (state.isSampleData) item { MockUiBanner() }
-            item { Greeting(state) }
+            item { Greeting(state, onOpenProfile) }
             item { ActionGrid(onAction = showNotAvailable) }
             item {
                 SectionHeader(
@@ -102,6 +111,15 @@ fun HomeScreen(state: HomeUiState, modifier: Modifier = Modifier) {
                     actionLabel = stringResource(R.string.home_see_all),
                     onAction = showNotAvailable,
                 )
+            }
+            if (state.upcoming.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = MeetlyIcons.CalendarMonth,
+                        title = stringResource(R.string.home_no_meetings_title),
+                        body = stringResource(R.string.home_no_meetings_body),
+                    )
+                }
             }
             items(state.upcoming, key = { it.id }) { meeting ->
                 MeetingCard(
@@ -116,7 +134,7 @@ fun HomeScreen(state: HomeUiState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Greeting(state: HomeUiState) {
+private fun Greeting(state: HomeUiState, onOpenProfile: () -> Unit) {
     val greeting = when (state.period) {
         DayPeriod.Morning -> R.string.home_greeting_morning
         DayPeriod.Midday -> R.string.home_greeting_midday
@@ -138,8 +156,11 @@ private fun Greeting(state: HomeUiState) {
         }
         Spacer(Modifier.width(12.dp))
         LanguageToggle()
-        Spacer(Modifier.width(8.dp))
-        Avatar(name = state.firstName, size = 44.dp)
+        Spacer(Modifier.width(4.dp))
+        val openProfile = stringResource(R.string.home_open_profile)
+        IconButton(onClick = onOpenProfile, modifier = Modifier.size(52.dp).semantics { contentDescription = openProfile }) {
+            Avatar(name = state.displayName, size = 44.dp)
+        }
     }
 }
 
@@ -201,5 +222,5 @@ private fun timeRange(meeting: UpcomingMeeting, state: HomeUiState, locale: Loca
 @Preview
 @Composable
 private fun HomePreview() {
-    MeetlyTheme { HomeScreen(sampleHomeStateForPreview()) }
+    MeetlyTheme { HomeScreen(previewHomeState(), onOpenProfile = {}) }
 }

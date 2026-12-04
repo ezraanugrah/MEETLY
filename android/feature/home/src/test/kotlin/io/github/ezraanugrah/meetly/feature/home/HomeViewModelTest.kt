@@ -1,13 +1,24 @@
 package io.github.ezraanugrah.meetly.feature.home
 
+import io.github.ezraanugrah.meetly.core.model.SessionState
+import io.github.ezraanugrah.meetly.core.testing.FakeAccountRepository
+import io.github.ezraanugrah.meetly.core.testing.FakeAuthRepository
+import io.github.ezraanugrah.meetly.core.testing.MainDispatcherRule
+import io.github.ezraanugrah.meetly.core.testing.sampleUser
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import java.time.Clock
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class HomeViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
 
     private val jakarta = ZoneId.of("Asia/Jakarta")
 
@@ -16,25 +27,27 @@ class HomeViewModelTest {
 
     @Test
     fun `greeting follows the Indonesian parts of the day`() {
-        assertEquals(DayPeriod.Morning, HomeViewModel(clockAt("08:30")).uiState.value.period)
-        assertEquals(DayPeriod.Midday, HomeViewModel(clockAt("12:00")).uiState.value.period)
-        assertEquals(DayPeriod.Afternoon, HomeViewModel(clockAt("16:15")).uiState.value.period)
-        assertEquals(DayPeriod.Evening, HomeViewModel(clockAt("19:00")).uiState.value.period)
-        assertEquals(DayPeriod.Evening, HomeViewModel(clockAt("02:00")).uiState.value.period)
+        assertEquals(DayPeriod.Morning, homeState("Rina", clockAt("08:30")).period)
+        assertEquals(DayPeriod.Midday, homeState("Rina", clockAt("12:00")).period)
+        assertEquals(DayPeriod.Afternoon, homeState("Rina", clockAt("16:15")).period)
+        assertEquals(DayPeriod.Evening, homeState("Rina", clockAt("19:00")).period)
+        assertEquals(DayPeriod.Evening, homeState("Rina", clockAt("02:00")).period)
     }
 
     @Test
-    fun `dashboard is marked as sample data`() {
-        assertTrue(HomeViewModel(clockAt("08:30")).uiState.value.isSampleData)
-    }
+    fun `shows the signed-in user's first name and no sample meetings`() = runTest {
+        val auth = FakeAuthRepository(SessionState.SignedIn(sampleUser))
+        val account = FakeAccountRepository(auth)
+        val viewModel = HomeViewModel(auth, account, clockAt("08:30"))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
-    @Test
-    fun `sample meetings are upcoming, ordered and have valid IDs`() {
-        val state = HomeViewModel(clockAt("08:30")).uiState.value
-        val now = ZonedDateTime.now(clockAt("08:30"))
-        assertTrue(state.upcoming.isNotEmpty())
-        assertTrue(state.upcoming.all { it.start.isAfter(now) && it.end.isAfter(it.start) })
-        assertEquals(state.upcoming.sortedBy { it.start }, state.upcoming)
-        assertEquals("482 519 3760", state.upcoming.first().code.formatted)
+        val state = viewModel.uiState.value
+        assertEquals("Rina Kartika", state.displayName)
+        assertEquals("Rina", state.firstName)
+        assertTrue(state.upcoming.isEmpty())
+        assertEquals(listOf("refreshProfile"), account.calls)
+
+        auth.sessionState.value = SessionState.SignedIn(sampleUser.copy(displayName = "Ana Putri"))
+        assertEquals("Ana", viewModel.uiState.value.firstName)
     }
 }

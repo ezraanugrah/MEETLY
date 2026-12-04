@@ -33,6 +33,7 @@
 | Contract | Implementation matches `openapi.yaml`; Android DTOs match the API | Schema validation of responses in tests; shared example payloads | Every commit |
 | Android unit | Use cases, ViewModels (state transitions), mappers, error mapping | JUnit 4, kotlinx-coroutines-test, Turbine, MockK, OkHttp MockWebServer | Every commit |
 | Android UI | Screens and components render each state; buttons call the right intents; both themes and languages | Compose UI test with fakes | Every commit (Robolectric or emulator in CI where practical) |
+| Android ↔ API end-to-end | The app's real network stack (repositories, token refresh, error mapping) against a running API: register, refresh, rename, change password, sign out/in, delete | `LiveApiSmokeTest` in `:core:data`, opt-in with `-Pmeetly.liveApiUrl=…` (local backend or a test deployment); creates and deletes a throwaway account | Before marking an account task done; not in CI |
 | Device end-to-end | Real calls and flows across phones | Manual test scripts (§7), screen recordings | Each phase from 4 on, and before release |
 | Performance | Start-up, jank, CPU, memory, battery, data usage | Macrobenchmark, Android Studio Profiler, battery and data usage screens, LiveKit stats | Phases 4, 7, 8 |
 | Load | Many participants and rooms on the LiveKit setup | `lk perf load-test` | Phase 8 |

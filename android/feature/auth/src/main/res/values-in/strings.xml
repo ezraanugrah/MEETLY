@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="auth_welcome_title">Selamat Datang Kembali</string>
+    <string name="auth_welcome_title">Selamat datang di Meetly</string>
     <string name="auth_welcome_subtitle">Masuk untuk memulai atau bergabung ke rapat</string>
     <string name="auth_continue_google">Lanjutkan dengan Google</string>
     <string name="auth_continue_email">Lanjutkan dengan Email</string>
@@ -9,4 +9,23 @@
     <string name="auth_join_as_guest">Gabung rapat sebagai tamu</string>
     <string name="auth_legal">Dengan melanjutkan, kamu menyetujui Ketentuan Layanan dan Kebijakan Privasi.</string>
     <string name="auth_back">Kembali</string>
+    <string name="auth_google_coming_soon">Masuk dengan Google segera hadir. Untuk sekarang, pakai email kamu dulu ya.</string>
+    <string name="auth_guest_coming_soon">Gabung sebagai tamu hadir bersama fitur rapat di update berikutnya.</string>
+
+    <string name="auth_sign_in_title">Masuk</string>
+    <string name="auth_sign_in_subtitle">Selamat datang kembali! Masukkan email dan kata sandi kamu.</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_email_placeholder">nama@contoh.com</string>
+    <string name="auth_password">Kata sandi</string>
+    <string name="auth_sign_in">Masuk</string>
+    <string name="auth_no_account">Belum punya akun? Buat sekarang</string>
+
+    <string name="auth_register_title">Buat akun kamu</string>
+    <string name="auth_register_subtitle">Cuma butuh satu menit.</string>
+    <string name="auth_name">Nama</string>
+    <string name="auth_name_placeholder">Nama kamu</string>
+    <string name="auth_password_helper">Minimal 8 karakter. Kalimat pendek lebih mudah diingat.</string>
+    <string name="auth_confirm_password">Ulangi kata sandi</string>
+    <string name="auth_have_account">Sudah punya akun? Masuk</string>
+    <string name="auth_sign_in_instead">Masuk saja</string>
 </resources>

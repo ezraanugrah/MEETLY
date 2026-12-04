@@ -53,6 +53,7 @@ import io.github.ezraanugrah.meetly.core.designsystem.component.ComingSoonBadge
 import io.github.ezraanugrah.meetly.core.designsystem.component.ConfirmDialog
 import io.github.ezraanugrah.meetly.core.designsystem.component.ControlButton
 import io.github.ezraanugrah.meetly.core.designsystem.component.EmptyState
+import io.github.ezraanugrah.meetly.core.designsystem.component.FormError
 import io.github.ezraanugrah.meetly.core.designsystem.component.IncomingChatBubble
 import io.github.ezraanugrah.meetly.core.designsystem.component.LanguageToggle
 import io.github.ezraanugrah.meetly.core.designsystem.component.LeaveButton
@@ -441,6 +442,7 @@ private fun FeedbackSamples() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MockUiBanner()
         StatusBanner(stringResource(R.string.ds_banner_offline), StatusKind.Offline)
+        FormError(stringResource(R.string.ds_catalog_form_error))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(MeetlyIcons.ScreenShare), contentDescription = null, modifier = Modifier.size(20.dp))
             Text(stringResource(R.string.ds_catalog_share), style = MaterialTheme.typography.bodyMedium)

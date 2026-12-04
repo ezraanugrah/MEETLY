@@ -6,7 +6,7 @@ Updated after every completed task. Newest entries first in the log.
 |---|---|
 | Current phase | **Phase 2 — Accounts and sessions: in progress** (Phase 1 approved by the owner on 2026-12-04) |
 | Next phase | Phase 3 — Meetings API and LiveKit |
-| App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Android skeleton, design system, EN/ID language button, data layer for accounts (encrypted session, API client) and 🎭 mock Login/Home screens (being connected in 2.3). **No meeting or video function works yet** |
+| App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Android app with working accounts against that API: Welcome, Sign in, Register, Home (your name), Profile, Change password, delete account; English/Indonesian everywhere. APK in `apk/`. **No meeting or video function works yet** |
 | Last updated | 2026-12-04 |
 
 ## Status legend
@@ -27,7 +27,7 @@ Acceptance criteria: [Roadmap, Phase 2](ROADMAP.md#phase-2--accounts-and-session
 |---|---|---|---|
 | 2.1 Auth API | ✅ Done | 2026-12-04 | `/v1/auth/*` (register, login, google, guest, refresh, logout, logout-all, password change) and `GET/PATCH/DELETE /v1/me` behave as in [API §3–4](API_SPECIFICATION.md#3-auth-endpoints); tests cover FR-AUTH-01…06 (API side) and FR-ACC-01; a reused refresh token revokes its whole family (test); the limits in [API §10](API_SPECIFICATION.md#10-rate-limits-initial-values-tuned-after-testing) answer `429 RATE_LIMITED` with `Retry-After` (test); no password or token appears in logs (test); the migration applies to a fresh database and to Neon; the live Vercel API answers register/login/refresh/me. **Result:** all endpoints built (`backend/src/modules/auth`, `me`, `rate-limit`), migration `auth_sessions` (identities, guest sessions, refresh tokens, rate-limit counters) applied locally and to Neon, `JWT_PRIVATE_KEY` set in Vercel (Production, Preview; sensitive). 133 backend tests pass (57 new: passwords, tokens, rate limiter, Google verifier, every auth/account flow). Google sign-in is built and tested with a stand-in Google key; it goes live with task 2.4. ADRs 022–024. Checked live on Vercel and in CI (evidence log) |
 | 2.2 Android session and data layer | 🔧 Implemented | 2026-12-04 | Tokens stored encrypted (Tink AEAD in DataStore); an interceptor adds the access token; a `401` triggers one shared refresh and a retry; a failed refresh signs the user out; problem-details `code`s map to typed errors; unit tests against a mock web server. **Result:** new modules `:core:domain` (repository interfaces, credential rules), `:core:network` (Retrofit API, interceptor, authenticator), `:core:datastore` (encrypted session file, preferences), `:core:data` (repositories, error mapping). 25 new unit tests (credential rules 3, authenticator 7 including 8 parallel requests sharing one refresh and a wrong password not causing a refresh, encrypted store 5 including tamper and lost-key cases, repositories 8 against `MockWebServer`). Found and fixed a hang: a suspend refresh inside the authenticator deadlocked OkHttp's dispatcher ([ADR 025](adr/025-android-session-storage-and-refresh.md)). Backend: request bodies now refuse unknown fields (134 tests). Checked against the live API through the screens in 2.3 |
-| 2.3 Android screens wired to the API | ⬜ Not started | | Register, Login (email) and Home with the signed-in user's name work against the live API; reopening the app stays signed in (FR-AUTH-04); Profile with sign out, sign out of all devices, change password and delete account; every text in English and Indonesian with the language button; the 🎭 labels are removed from screens that become real; Robolectric tests; APK copied to `apk/` |
+| 2.3 Android screens wired to the API | 🔧 Implemented (phone check waiting for the owner) | 2026-12-04 | Register, Login (email) and Home with the signed-in user's name work against the live API; reopening the app stays signed in (FR-AUTH-04); Profile with sign out, sign out of all devices, change password and delete account; every text in English and Indonesian with the language button; the 🎭 labels are removed from screens that become real; Robolectric tests; APK copied to `apk/`. **Result:** new screens Welcome, Sign in, Register (`:feature:auth`), Profile and Change password (`:feature:settings`); Home shows the account's name and an empty meetings list (no sample meetings); the app follows the stored session (splash waits for it, sign-in opens Home, any end of the session returns to Welcome). New modules `:core:ui` (translated error messages) and `:core:testing` (fakes). Google and guest buttons say when they arrive instead of pretending. The Phase 1 preview list and every 🎭 label in the app are gone. 86 Android tests (29 new: ViewModels, screens, app state, 6 more screenshots). The account flows were run through the app's real network stack against the real backend (local, same code as Vercel) with `LiveApiSmokeTest`: register, token refresh, rename, change password, sign out/in, delete (evidence log). APK `apk/Meetly-0.2.0-debug.apk`. **Still open:** installing the APK on a phone and walking through the screens (the API 37 emulator does not boot on this Intel Mac) |
 | 2.4 Google sign-in | ⬜ Waiting for the owner | | The owner creates a free OAuth client in Google Cloud Console (Android + Web client ids); `GOOGLE_CLIENT_IDS` set on Vercel; Credential Manager wired in the app; tested on a physical phone. Until then the API answers `503 NOT_CONFIGURED` and the app's Google button says "coming soon" |
 
 Moved or deferred, with reasons:
@@ -68,7 +68,7 @@ Columns fill in as phases progress.
 
 | Feature (PRD) | Requirements | UI | Backend | Status |
 |---|---|---|---|---|
-| F-01/02 Email + Google sign-in | FR-AUTH-01…06 | 🎭 | 🔧 (Google: waits for 2.4) | 🟡 In progress |
+| F-01/02 Email + Google sign-in | FR-AUTH-01…06 | 🔧 email (Google: waits for 2.4) | 🔧 (Google: waits for 2.4) | 🟡 In progress |
 | F-03 Guest access | FR-GUEST-01…02 | ⬜ | 🔧 guest sessions (join in Phase 3) | 🟡 In progress |
 | F-04/05/16 Create and join meetings, options | FR-MEET-01…06, FR-CTRL-05 | ⬜ | ⬜ | ⬜ Not started |
 | F-06/07/08 Real-time audio/video, controls, layouts | FR-MEDIA, FR-CTRL, FR-VIEW | ⬜ | ⬜ | ⬜ Not started |
@@ -78,9 +78,9 @@ Columns fill in as phases progress.
 | F-14 Automatic reconnection | FR-CONN-01…04 | ⬜ | ⬜ | ⬜ Not started |
 | F-15 Leave / end meeting | FR-END-01…03 | ⬜ | ⬜ | ⬜ Not started |
 | F-17 Language and theme | FR-SET-01…02 | ⬜ | — | ⬜ Not started |
-| F-18 Account deletion | FR-ACC-01…02 | ⬜ | 🔧 FR-ACC-01 | 🟡 In progress |
+| F-18 Account deletion | FR-ACC-01…02 | 🔧 FR-ACC-01 | 🔧 FR-ACC-01 | 🟡 In progress |
 | F-19/20 Schedule, upcoming, history *(Should)* | FR-MEET-07…09 | ⬜ | ⬜ | ⬜ Not started |
-| F-21 Profile and settings *(Should)* | FR-SET-03…04 | ⬜ | ⬜ | ⬜ Not started |
+| F-21 Profile and settings *(Should)* | FR-SET-03…04 | 🔧 profile (name, password, sign out); settings in Phase 7 | 🔧 `/v1/me` | 🟡 In progress |
 | F-22 Password reset *(Should)* | FR-AUTH-07 | ⬜ | ⬜ | ⬜ Not started |
 | 10-participant test | NFR-SCALE-01, TEST_PLAN §6.1 | — | — | ⬜ Not started |
 
@@ -112,6 +112,8 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 | Date | What | Where | Result |
 |---|---|---|---|
+| 2026-12-04 | `LiveApiSmokeTest`: the app's repositories, interceptor and token authenticator against the real backend (`npm run dev`, local PostgreSQL 18): register → rejected access token refreshed → profile → rename → wrong current password (no refresh) → change password → sign out → old password refused → sign in → wrong password on delete → delete → sign in refused | Owner's Intel Mac, `http://localhost:3000/v1/` (the throwaway account `smoke-…@example.test` deletes itself) | ✅ 1 test, 0 failures. Live Vercel API checked without creating accounts: `/readyz` 200 `database: ok`; a request body with an unknown field answers 400 (the strict-body change is deployed); unknown login 401 `INVALID_CREDENTIALS` |
+| 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test :app:exportDebugApk` with the Phase 2 screens | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass (warnings only: OkHttp 5 available, kept on 4.12 on purpose; 2 old unused catalog strings); 86 tests, 0 failures, 1 skipped (the opt-in live test). APK `apk/Meetly-0.2.0-debug.apk` (18.7 MB). Screenshots of Welcome, Sign in (with error), Register (with field errors), Home, Profile in English/light and Indonesian/dark checked by eye |
 | 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test` with the new data layer | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass; 57 Android tests, 0 failures (network 7, data 8, datastore 5, domain 3, model 6, design system 14, app 7, onboarding 2, auth 2, home 3) |
 | 2026-12-04 | Accounts API live on Vercel (commit `31fd3f5`, Neon migrated): register → `/me` → refresh → reuse of the old refresh token → login (wrong, right) → duplicate email → guest → guest on `/me` → guest logout → Google without client id → delete account → login after deletion | `meetly-tawny-one.vercel.app` from the owner's Mac (script printing status codes only; the test account was deleted at the end) | ✅ 201, 200, 401 without token, 200, 401 on reuse and 401 for the newer token of the revoked family, 401 `INVALID_CREDENTIALS`, 200, 409 `EMAIL_TAKEN`, 201, 403 `FORBIDDEN`, 204, 503 `NOT_CONFIGURED`, 204, 401. All from `sin1`; about 0.1–0.5 s per request, 1.9 s for the first (cold start) |
 | 2026-12-04 | Backend CI on commit `31fd3f5` (run 47287303339) | GitHub-hosted `ubuntu-latest`, PostgreSQL 18 service | ✅ Lint, type-check, 133 tests, build, audit |
@@ -125,6 +127,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 ## Change log
 
+- **2026-12-04** — Task 2.3: Android Welcome, Sign in, Register, Profile, Change password and real Home, connected to the API; the app follows the stored session; mock labels and the Phase 1 preview list removed; opt-in end-to-end account test. App version 0.2.0. Android: 86 tests.
 - **2026-12-04** — Task 2.2: Android session and data layer (encrypted session store, Retrofit API with token refresh, repositories with typed errors); ADR 025. Backend request bodies refuse unknown fields. Android: 57 tests; backend: 134 tests.
 - **2026-12-04** — Task 2.1: accounts and sessions API (register, login, Google, guest, refresh with rotation and reuse detection, logout, logout-all, password change, `/v1/me`), PostgreSQL rate limits; migration applied to Neon; 133 backend tests.
 - **2026-12-04** — Owner approved Phase 1 and asked to keep going until the app is finished; Phase 2 (accounts and sessions) started with the task criteria above.

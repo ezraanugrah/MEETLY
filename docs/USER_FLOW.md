@@ -63,7 +63,9 @@ flowchart TD
 ```
 
 Rules:
-- Session tokens are stored encrypted; the app opens on Home while the refresh token is valid.
+- Session tokens are stored encrypted; the app opens on Home while the refresh token is valid. The splash screen stays until the stored session has been read.
+- Whenever the session ends (sign out, sign out of all devices, account deleted, refresh token refused), the app returns to the Login/Welcome screen and Back cannot return to signed-in screens.
+- Until Google sign-in is configured (task 2.4) and meetings exist (Phase 3), the Google and guest buttons show a message saying when they arrive.
 - "Continue with Apple" from the reference is hidden in the MVP.
 
 ## 3. Create an instant meeting (host)

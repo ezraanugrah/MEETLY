@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Profile</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_section_account">Account</string>
+    <string name="settings_section_developer">Developer (debug build only)</string>
+    <string name="settings_display_name">Name</string>
+    <string name="settings_change_password">Change password</string>
+    <string name="settings_sign_out_all">Sign out of all devices</string>
+    <string name="settings_design_catalog">Design Catalog</string>
+    <string name="settings_sign_out">Sign Out</string>
+    <string name="settings_delete_account">Delete Account</string>
+    <string name="settings_version">Meetly version %1$s</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_done">Done</string>
+
+    <string name="settings_edit_name_title">Change your name</string>
+    <string name="settings_name_updated">Name updated</string>
+
+    <string name="settings_sign_out_all_title">Sign out of all devices?</string>
+    <string name="settings_sign_out_all_body">Meetly will be signed out on every phone and computer, including this one.</string>
+    <string name="settings_sign_out_all_confirm">Sign out everywhere</string>
+
+    <string name="settings_delete_title">Delete your account?</string>
+    <string name="settings_delete_body">Your account, profile and sign-in details are deleted for good. This cannot be undone.</string>
+    <string name="settings_delete_password">Enter your password to confirm</string>
+    <string name="settings_delete_google_note">You signed in with Google. If you signed in more than 10 minutes ago, sign in again first.</string>
+    <string name="settings_delete_confirm">Delete for good</string>
+
+    <string name="settings_change_password_body">After the change, Meetly signs out your other devices. This device stays signed in.</string>
+    <string name="settings_current_password">Current password</string>
+    <string name="settings_new_password">New password</string>
+    <string name="settings_new_password_helper">At least 8 characters.</string>
+    <string name="settings_confirm_password">Confirm new password</string>
+    <string name="settings_change_password_submit">Change Password</string>
+    <string name="settings_password_changed_title">Password changed</string>
+    <string name="settings_password_changed_body">Your other devices have been signed out.</string>
+</resources>

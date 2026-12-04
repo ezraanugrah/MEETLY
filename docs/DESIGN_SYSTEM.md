@@ -131,7 +131,7 @@ Every component lives in `:core:designsystem`, has light/dark previews, and is s
 | `RoleBadge` | Host, Co-host, Guest | |
 | `MediaStateIcon` | Mic on/off, camera on/off | Off = `danger` |
 | `SegmentedTabs` | 2–3 segments | Chat Everyone / Private |
-| `LanguageToggle` | Pill: translate icon + current language code (`EN` / `ID`); tap switches to the other language | Owner's request (2026-12-04). On Onboarding, Login and Home headers, and on the web landing page |
+| `LanguageToggle` | Pill: translate icon + current language code (`EN` / `ID`); tap switches to the other language | Owner's request (2026-12-04). In the header of every screen (Onboarding, Welcome, Sign in, Register, Home, Profile, Change password) and on the web landing page |
 | `ChatBubble` | Incoming (name + time), outgoing (time + sent state), system message | |
 | `MessageInput` | Text field + send button | Send disabled when empty |
 | `MeetingTopBar` | Title, elapsed time, participant count, audio-route button, more | |
@@ -143,8 +143,9 @@ Every component lives in `:core:designsystem`, has light/dark previews, and is s
 | `StatusBanner` | Reconnecting, offline, recording-later | |
 | `ConfirmDialog`, `BottomSheet` | | Leave/End, host actions |
 | `EmptyState` | Illustration, text, action | |
+| `FormError` | Form-level error (wrong password, email taken) in a tinted box | Read out by screen readers when it appears (polite live region). Field errors stay under their fields |
 | `ComingSoonBadge` | | Marks visible-but-not-ready UI |
-| `MockUiBanner` | | Shown on every screen that still uses sample data (owner rule) |
+| `MockUiBanner` | | Shown on every screen that still uses sample data (owner rule). Since Phase 2 no shipped screen uses it: Welcome, Sign in, Register, Home and Profile work against the API, and buttons for features that are not built yet say so in a message |
 
 **Built in Phase 1:** every component above except `VideoTile`, `VideoGrid`, `SpeakerLayout`, `MeetingTopBar`, `DropdownField`/`DateField`/`TimeField` and `BottomSheet`. Those are built with the screens that need them: the video components wrap the LiveKit renderer (Phase 4), the pickers come with Schedule (Phase 7). `IconTile`, `SectionHeader`, `TextDivider`, `PagerIndicator`, `MeetlyLogo` and the placeholder `MeetingIllustration` were added as shared building blocks. The debug **Design Catalog** shows them all in light/dark and English/Indonesian.
 

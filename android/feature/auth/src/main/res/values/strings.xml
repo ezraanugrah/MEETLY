@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="auth_welcome_title">Welcome Back</string>
+    <string name="auth_welcome_title">Welcome to Meetly</string>
     <string name="auth_welcome_subtitle">Sign in to start or join meetings</string>
     <string name="auth_continue_google">Continue with Google</string>
     <string name="auth_continue_email">Continue with Email</string>
@@ -9,4 +9,23 @@
     <string name="auth_join_as_guest">Join a meeting as a guest</string>
     <string name="auth_legal">By continuing, you agree to the Terms of Service and Privacy Policy.</string>
     <string name="auth_back">Back</string>
+    <string name="auth_google_coming_soon">Google sign-in is coming soon. Use your email for now.</string>
+    <string name="auth_guest_coming_soon">Joining as a guest comes with meetings in the next update.</string>
+
+    <string name="auth_sign_in_title">Sign in</string>
+    <string name="auth_sign_in_subtitle">Welcome back! Enter your email and password.</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_email_placeholder">name@example.com</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_sign_in">Sign In</string>
+    <string name="auth_no_account">No account yet? Create one</string>
+
+    <string name="auth_register_title">Create your account</string>
+    <string name="auth_register_subtitle">It only takes a minute.</string>
+    <string name="auth_name">Name</string>
+    <string name="auth_name_placeholder">Your name</string>
+    <string name="auth_password_helper">At least 8 characters. A short sentence is easy to remember.</string>
+    <string name="auth_confirm_password">Confirm password</string>
+    <string name="auth_have_account">Already have an account? Sign in</string>
+    <string name="auth_sign_in_instead">Sign in instead</string>
 </resources>

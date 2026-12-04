@@ -12,8 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.ezraanugrah.meetly"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildFeatures {
@@ -41,10 +41,12 @@ android {
 dependencies {
     implementation(projects.core.model)
     implementation(projects.core.designsystem)
+    implementation(projects.core.domain)
     implementation(projects.core.data)
     implementation(projects.feature.onboarding)
     implementation(projects.feature.auth)
     implementation(projects.feature.home)
+    implementation(projects.feature.settings)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
@@ -54,6 +56,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.serialization.core)
+
+    testImplementation(projects.core.testing)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 // `./gradlew :app:exportDebugApk` copies the debug APK to <repository>/apk/ (gitignored),

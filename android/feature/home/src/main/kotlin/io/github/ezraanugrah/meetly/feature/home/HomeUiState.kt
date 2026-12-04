@@ -31,10 +31,13 @@ data class UpcomingMeeting(
 )
 
 data class HomeUiState(
-    val firstName: String,
+    /** The account's display name; empty for a moment while the session loads. */
+    val displayName: String,
     val period: DayPeriod,
     val today: LocalDate,
+    /** Empty until the meetings API exists (Phase 3). */
     val upcoming: List<UpcomingMeeting>,
-    /** True while the dashboard shows sample data instead of the user's real meetings (Phase 1). */
-    val isSampleData: Boolean,
-)
+) {
+    /** First word of the name, for the greeting ("Good morning, Rina"). */
+    val firstName: String get() = displayName.substringBefore(' ')
+}

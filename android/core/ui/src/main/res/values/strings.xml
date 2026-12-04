@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_error_network">Can\'t reach Meetly. Check your connection and try again.</string>
+    <string name="ui_error_invalid_credentials">The email or password is incorrect.</string>
+    <string name="ui_error_email_taken">This email already has an account. Sign in instead.</string>
+    <string name="ui_error_rate_limited">Too many attempts. Please try again later.</string>
+    <plurals name="ui_error_rate_limited_minutes">
+        <item quantity="one">Too many attempts. Try again in %d minute.</item>
+        <item quantity="other">Too many attempts. Try again in %d minutes.</item>
+    </plurals>
+    <string name="ui_error_validation">Some details need fixing.</string>
+    <string name="ui_error_unauthenticated">Your session has ended. Please sign in again.</string>
+    <string name="ui_error_forbidden">You can\'t do this.</string>
+    <string name="ui_error_reauthentication">For your security, sign in again, then try again within 10 minutes.</string>
+    <string name="ui_error_not_configured">This feature isn\'t available yet.</string>
+    <string name="ui_error_unexpected">Something went wrong. Please try again.</string>
+
+    <string name="ui_field_required">Required</string>
+    <string name="ui_field_invalid_email">Enter a valid email address</string>
+    <string name="ui_field_password_too_short">Use at least 8 characters</string>
+    <string name="ui_field_password_too_long">Use at most 128 characters</string>
+    <string name="ui_field_password_too_common">This password is too common. Choose another one.</string>
+    <string name="ui_field_name_too_long">Use at most 60 characters</string>
+    <string name="ui_field_passwords_differ">The passwords don\'t match</string>
+    <string name="ui_field_check">Check this field</string>
+</resources>

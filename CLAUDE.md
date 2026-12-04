@@ -55,9 +55,10 @@ Android (from `android/`, with `export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 
 | Command | What it does |
 |---|---|
-| `./gradlew assembleDebug lint testDebugUnitTest :core:model:test` | Full local check (same as CI) |
+| `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test` | Full local check (same as CI) |
 | `./gradlew :app:exportDebugApk` | Builds the debug APK and copies it to `apk/Meetly-<version>-debug.apk` |
 | `./gradlew :app:installDebug` | Installs on a connected phone or emulator |
+| `./gradlew :core:data:testDebugUnitTest --tests '*LiveApiSmokeTest' -Pmeetly.liveApiUrl=http://localhost:3000/v1/` | Account flows through the app's network stack against a running backend (creates and deletes a test account) |
 | `python3 scripts/import_material_symbols.py` | Re-imports the Material Symbols listed in the script |
 
 Backend (from `backend/`): `npm ci`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:migrate` — see `backend/README.md`.

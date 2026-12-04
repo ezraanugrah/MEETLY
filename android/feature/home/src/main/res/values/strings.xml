@@ -22,4 +22,8 @@
     <string name="home_nav_home">Home</string>
     <string name="home_nav_meetings">Meetings</string>
     <string name="home_nav_profile">Profile</string>
+    <string name="home_meetings_coming_soon">Meetings arrive in the next update. Your account is ready!</string>
+    <string name="home_no_meetings_title">No upcoming meetings</string>
+    <string name="home_no_meetings_body">Meetings you schedule will show up here.</string>
+    <string name="home_open_profile">Open your profile</string>
 </resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_error_network">Tidak bisa terhubung ke Meetly. Periksa koneksi kamu lalu coba lagi.</string>
+    <string name="ui_error_invalid_credentials">Email atau kata sandi salah.</string>
+    <string name="ui_error_email_taken">Email ini sudah punya akun. Silakan masuk.</string>
+    <string name="ui_error_rate_limited">Terlalu banyak percobaan. Coba lagi nanti.</string>
+    <plurals name="ui_error_rate_limited_minutes">
+        <item quantity="other">Terlalu banyak percobaan. Coba lagi dalam %d menit.</item>
+    </plurals>
+    <string name="ui_error_validation">Ada data yang perlu diperbaiki.</string>
+    <string name="ui_error_unauthenticated">Sesi kamu sudah berakhir. Silakan masuk lagi.</string>
+    <string name="ui_error_forbidden">Kamu tidak bisa melakukan ini.</string>
+    <string name="ui_error_reauthentication">Demi keamanan, masuk lagi, lalu coba dalam 10 menit.</string>
+    <string name="ui_error_not_configured">Fitur ini belum tersedia.</string>
+    <string name="ui_error_unexpected">Terjadi kesalahan. Silakan coba lagi.</string>
+
+    <string name="ui_field_required">Wajib diisi</string>
+    <string name="ui_field_invalid_email">Masukkan alamat email yang valid</string>
+    <string name="ui_field_password_too_short">Gunakan minimal 8 karakter</string>
+    <string name="ui_field_password_too_long">Maksimal 128 karakter</string>
+    <string name="ui_field_password_too_common">Kata sandi ini terlalu umum. Pilih yang lain.</string>
+    <string name="ui_field_name_too_long">Maksimal 60 karakter</string>
+    <string name="ui_field_passwords_differ">Kata sandi tidak sama</string>
+    <string name="ui_field_check">Periksa isian ini</string>
+</resources>

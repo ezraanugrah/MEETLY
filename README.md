@@ -2,7 +2,7 @@
 
 **Meet Without Limits.** A video meeting app for Android phones — and, through a web app, for Windows and Mac laptops — that combines the simplicity of Google Meet with the meeting controls of Zoom, built to be light on data and battery, private by default, and free of advertisements.
 
-> **Status: Phase 1 — foundations (in progress).** The Android project with its design system and the backend skeleton exist. Login and Home are **mock screens with sample data**; accounts, meetings and video calls are **not built yet**. Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: Phase 2 — accounts and sessions (in progress).** Create an account, sign in with email, stay signed in, edit your profile, change your password and delete your account — in the Android app, against the live API on Vercel. Google sign-in waits for its OAuth client. **Meetings and video calls are not built yet** (Phase 3–4). Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## What the first release (MVP) will do
 
@@ -65,11 +65,11 @@ Requirements: JDK 21, Android Studio with the Android API 37 platform, Node.js 2
 
 ```sh
 cd android
-./gradlew assembleDebug lint testDebugUnitTest :core:model:test   # build and check (JDK 21)
+./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test   # build and check (JDK 21)
 ./gradlew :app:exportDebugApk                                      # APK → ../apk/Meetly-<version>-debug.apk
 ```
 
-Install the APK on a phone (allow "install unknown apps" for your file manager) or open `android/` in Android Studio and press Run. The debug build opens on a Phase 1 preview screen listing what works and what is mock UI.
+Install the APK on a phone (allow "install unknown apps" for your file manager) or open `android/` in Android Studio and press Run. The app talks to the live API (`https://meetly-tawny-one.vercel.app/v1/`). To use a local backend from the emulator instead, build with `-Pmeetly.apiBaseUrl=http://10.0.2.2:3000/v1/` (debug builds allow plain HTTP to that address only). Debug builds also show the Design Catalog under Profile.
 
 **Backend**
 

@@ -26,7 +26,6 @@
     <string name="ds_avatar_of">Foto profil %1$s</string>
     <string name="ds_page_of">Halaman %1$d dari %2$d</string>
     <string name="ds_banner_reconnecting">Menyambungkan ulang…</string>
-    <string name="ds_preview_not_available">Belum tersedia. Layar ini masih pratinjau.</string>
     <string name="ds_banner_offline">Kamu sedang offline</string>
 
     <string name="ds_catalog_title">Katalog Desain</string>
@@ -94,4 +93,5 @@
     <string name="ds_catalog_tagline">Meet Without Limits</string>
     <string name="ds_language_toggle_to_id">Bahasa: Inggris. Ganti ke Bahasa Indonesia.</string>
     <string name="ds_language_toggle_to_en">Bahasa: Indonesia. Ganti ke bahasa Inggris.</string>
+    <string name="ds_catalog_form_error">Email atau kata sandi salah.</string>
 </resources>

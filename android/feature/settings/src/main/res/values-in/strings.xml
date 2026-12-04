@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Profil</string>
+    <string name="settings_back">Kembali</string>
+    <string name="settings_section_account">Akun</string>
+    <string name="settings_section_developer">Pengembang (hanya build debug)</string>
+    <string name="settings_display_name">Nama</string>
+    <string name="settings_change_password">Ganti kata sandi</string>
+    <string name="settings_sign_out_all">Keluar dari semua perangkat</string>
+    <string name="settings_design_catalog">Katalog Desain</string>
+    <string name="settings_sign_out">Keluar</string>
+    <string name="settings_delete_account">Hapus Akun</string>
+    <string name="settings_version">Meetly versi %1$s</string>
+    <string name="settings_cancel">Batal</string>
+    <string name="settings_save">Simpan</string>
+    <string name="settings_done">Selesai</string>
+
+    <string name="settings_edit_name_title">Ganti nama kamu</string>
+    <string name="settings_name_updated">Nama sudah diperbarui</string>
+
+    <string name="settings_sign_out_all_title">Keluar dari semua perangkat?</string>
+    <string name="settings_sign_out_all_body">Meetly akan keluar di semua HP dan komputer, termasuk perangkat ini.</string>
+    <string name="settings_sign_out_all_confirm">Keluar dari semua</string>
+
+    <string name="settings_delete_title">Hapus akun kamu?</string>
+    <string name="settings_delete_body">Akun, profil, dan data masuk kamu akan dihapus permanen. Ini tidak bisa dibatalkan.</string>
+    <string name="settings_delete_password">Masukkan kata sandi untuk konfirmasi</string>
+    <string name="settings_delete_google_note">Kamu masuk dengan Google. Kalau kamu masuk lebih dari 10 menit lalu, masuk lagi dulu.</string>
+    <string name="settings_delete_confirm">Hapus permanen</string>
+
+    <string name="settings_change_password_body">Setelah diganti, Meetly akan keluar dari perangkat kamu yang lain. Perangkat ini tetap masuk.</string>
+    <string name="settings_current_password">Kata sandi saat ini</string>
+    <string name="settings_new_password">Kata sandi baru</string>
+    <string name="settings_new_password_helper">Minimal 8 karakter.</string>
+    <string name="settings_confirm_password">Ulangi kata sandi baru</string>
+    <string name="settings_change_password_submit">Ganti Kata Sandi</string>
+    <string name="settings_password_changed_title">Kata sandi sudah diganti</string>
+    <string name="settings_password_changed_body">Perangkat kamu yang lain sudah dikeluarkan.</string>
+</resources>

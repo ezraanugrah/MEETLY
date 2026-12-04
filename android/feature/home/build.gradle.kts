@@ -5,3 +5,8 @@ plugins {
 android {
     namespace = "io.github.ezraanugrah.meetly.feature.home"
 }
+
+dependencies {
+    implementation(projects.core.domain)
+    testImplementation(projects.core.testing)
+}

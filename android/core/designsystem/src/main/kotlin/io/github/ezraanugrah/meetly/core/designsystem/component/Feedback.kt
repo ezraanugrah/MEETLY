@@ -169,3 +169,25 @@ fun TextDivider(text: String, modifier: Modifier = Modifier) {
         HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
     }
 }
+
+/**
+ * A form-level error (wrong password, email already used) in a tinted box. Screen readers
+ * announce it when it appears. Errors about one field go under that field instead.
+ */
+@Composable
+fun FormError(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = MeetlyTheme.colors.danger.copy(alpha = 0.10f),
+        shape = MaterialTheme.shapes.small,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MeetlyTheme.colors.danger,
+            modifier = Modifier.padding(12.dp),
+        )
+    }
+}

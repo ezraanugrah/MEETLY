@@ -27,7 +27,6 @@
     <string name="ds_avatar_of">Profile picture of %1$s</string>
     <string name="ds_page_of">Page %1$d of %2$d</string>
     <string name="ds_banner_reconnecting">Reconnecting…</string>
-    <string name="ds_preview_not_available">Not available yet. This screen is a preview.</string>
     <string name="ds_banner_offline">You are offline</string>
 
     <!-- Design Catalog (debug builds only) -->
@@ -96,4 +95,5 @@
     <string name="ds_catalog_tagline">Meet Without Limits</string>
     <string name="ds_language_toggle_to_id">Language: English. Switch to Indonesian.</string>
     <string name="ds_language_toggle_to_en">Language: Indonesian. Switch to English.</string>
+    <string name="ds_catalog_form_error">The email or password is incorrect.</string>
 </resources>
