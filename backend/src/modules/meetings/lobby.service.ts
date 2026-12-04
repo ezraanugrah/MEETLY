@@ -1,13 +1,13 @@
-import { AppError } from '../../lib/errors.js';
 import type { AccessClaims } from '../../lib/tokens.js';
 import { isUuid } from '../../lib/uuid.js';
-import { type LiveKitGateway, liveKitUnavailable } from '../livekit/livekit.gateway.js';
-import { RATE_LIMITS, type RateLimiter } from '../rate-limit/rate-limit.service.js';
+import { type LiveKitGateway, viaLiveKit } from '../livekit/livekit.gateway.js';
+import type { RateLimiter } from '../rate-limit/rate-limit.service.js';
 import type { JoinRequestRecord, JoinRequestsRepository } from './join-requests.repository.js';
 import type { LobbyNotifier } from './lobby-notifier.js';
-import { forbidden, meetingEnded, notFound } from './meeting-errors.js';
-import type { MeetingRecord, MeetingsRepository, MemberRecord } from './meetings.repository.js';
-import { canSee, isClosed } from './meetings.service.js';
+import { meetingEnded, notFound } from './meeting-errors.js';
+import type { MeetingRecord, MeetingsRepository } from './meetings.repository.js';
+import { isClosed } from './meetings.service.js';
+import { createStaffGuard } from './staff.js';
 
 export type LobbyService = ReturnType<typeof createLobbyService>;
 
@@ -23,27 +23,9 @@ export function createLobbyService(deps: {
   notifyLobby: LobbyNotifier;
   now?: () => Date;
 }) {
-  const { meetings, joinRequests, liveKit, rateLimiter, notifyLobby } = deps;
+  const { joinRequests, liveKit, notifyLobby } = deps;
   const now = deps.now ?? (() => new Date());
-
-  /** The meeting and the caller as host or co-host; 404 if they cannot see it, 403 if a participant. */
-  async function staffContext(
-    auth: AccessClaims,
-    meetingId: string,
-  ): Promise<{ meeting: MeetingRecord; staff: MemberRecord }> {
-    if (!isUuid(meetingId)) throw notFound('Meeting not found.');
-    const meeting = await meetings.findById(meetingId);
-    if (!meeting) throw notFound('Meeting not found.');
-    const member = await meetings.findMemberForUser(meeting.id, auth.sub);
-    if (!member || !canSee(meeting, member, auth.sub) || member.removedAt) {
-      throw notFound('Meeting not found.');
-    }
-    if (member.role !== 'host' && member.role !== 'cohost') {
-      throw forbidden('Only the host or a co-host can do this.');
-    }
-    await rateLimiter.consume([{ rule: RATE_LIMITS.hostControlPerMember, subject: member.id }]);
-    return { meeting, staff: member };
-  }
+  const staffContext = createStaffGuard(deps);
 
   async function requestOf(meeting: MeetingRecord, requestId: string): Promise<JoinRequestRecord> {
     const request = isUuid(requestId) ? await joinRequests.findById(requestId) : null;
@@ -94,13 +76,7 @@ export function createLobbyService(deps: {
       const at = now();
       const { meeting, staff } = await staffContext(auth, meetingId);
       if (isClosed(meeting)) throw meetingEnded();
-      let connected: string[];
-      try {
-        connected = await liveKit.listParticipants(meeting.livekitRoomName);
-      } catch (error) {
-        if (error instanceof AppError) throw error;
-        throw liveKitUnavailable(undefined, error);
-      }
+      const connected = await viaLiveKit(() => liveKit.listParticipants(meeting.livekitRoomName));
       const free = Math.max(0, meeting.maxParticipants - connected.length);
       const result = await joinRequests.admitAll(meeting.id, at, free, {
         actorMemberId: staff.id,

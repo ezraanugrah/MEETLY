@@ -124,6 +124,15 @@ describe('LiveKit server API calls', () => {
   const calls: RecordedCall[] = [];
   let reply: (method: string) => Reply;
 
+  /** Two microphone tracks (one already muted) and a camera. */
+  const publishing = {
+    identity: 'm_guest',
+    tracks: [
+      { sid: 'TR_mic', source: 'MICROPHONE', muted: false },
+      { sid: 'TR_cam', source: 'CAMERA', muted: false },
+      { sid: 'TR_mic_old', source: 'MICROPHONE', muted: true },
+    ],
+  };
   const ok = (method: string): Reply => ({
     status: 200,
     body:
@@ -131,7 +140,11 @@ describe('LiveKit server API calls', () => {
         ? { participants: [{ identity: 'm_host' }, { identity: 'm_guest' }] }
         : method === 'CreateRoom'
           ? { name: ROOM, sid: 'RM_test' }
-          : {},
+          : method === 'GetParticipant'
+            ? publishing
+            : method === 'UpdateParticipant'
+              ? { identity: 'm_guest' }
+              : {},
   });
   const notFound: Reply = {
     status: 404,
@@ -284,6 +297,84 @@ describe('LiveKit server API calls', () => {
       createLiveKitGateway(config, { requestTimeoutSeconds: 1 }).ping(),
     ).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(3_000);
+  });
+
+  it('muteTracks mutes only the unmuted tracks of that source', async () => {
+    expect(await createLiveKitGateway(config).muteTracks(ROOM, 'm_guest', 'microphone')).toBe(1);
+    expect(calls.map((call) => call.method)).toEqual(['GetParticipant', 'MutePublishedTrack']);
+    expect(calls[0]?.body).toEqual({ room: ROOM, identity: 'm_guest' });
+    expect(calls[1]?.body).toEqual({
+      room: ROOM,
+      identity: 'm_guest',
+      trackSid: 'TR_mic',
+      muted: true,
+    });
+    expect(calls[1]?.grant).toEqual({ roomAdmin: true, room: ROOM });
+
+    calls.length = 0;
+    expect(await createLiveKitGateway(config).muteTracks(ROOM, 'm_guest', 'camera')).toBe(1);
+    expect(calls[1]?.body).toMatchObject({ trackSid: 'TR_cam', muted: true });
+  });
+
+  it('muteTracks returns 0 for someone who is not connected', async () => {
+    reply = () => notFound;
+    expect(await createLiveKitGateway(config).muteTracks(ROOM, 'm_gone', 'microphone')).toBe(0);
+    expect(calls.map((call) => call.method)).toEqual(['GetParticipant']);
+  });
+
+  it('muteTracks does not count a track whose owner left meanwhile', async () => {
+    reply = (method) => (method === 'MutePublishedTrack' ? notFound : ok(method));
+    expect(await createLiveKitGateway(config).muteTracks(ROOM, 'm_guest', 'microphone')).toBe(0);
+  });
+
+  it('removeParticipant disconnects; someone not there is fine', async () => {
+    await createLiveKitGateway(config).removeParticipant(ROOM, 'm_guest');
+    expect(calls).toEqual([
+      {
+        method: 'RemoveParticipant',
+        body: { room: ROOM, identity: 'm_guest' },
+        grant: { roomAdmin: true, room: ROOM },
+        issuer: API_KEY,
+      },
+    ]);
+    reply = () => notFound;
+    await expect(
+      createLiveKitGateway(config).removeParticipant(ROOM, 'm_guest'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('updateAttributes sends only the given attributes', async () => {
+    await createLiveKitGateway(config).updateAttributes(ROOM, 'm_guest', { role: 'cohost' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe('UpdateParticipant');
+    expect(calls[0]?.body).toEqual({
+      room: ROOM,
+      identity: 'm_guest',
+      attributes: { role: 'cohost' },
+    });
+    reply = () => notFound;
+    await expect(
+      createLiveKitGateway(config).updateAttributes(ROOM, 'm_gone', { role: 'cohost' }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('deleteRoom deletes the room; a room that is gone is fine', async () => {
+    await createLiveKitGateway(config).deleteRoom(ROOM);
+    expect(calls).toEqual([
+      { method: 'DeleteRoom', body: { room: ROOM }, grant: { roomCreate: true }, issuer: API_KEY },
+    ]);
+    reply = () => notFound;
+    await expect(createLiveKitGateway(config).deleteRoom(ROOM)).resolves.toBeUndefined();
+  });
+
+  it('host actions pass other errors on', async () => {
+    reply = () => ({ status: 500, body: { code: 'internal', msg: 'boom' } });
+    const gateway = createLiveKitGateway(config);
+    await expect(gateway.muteTracks(ROOM, 'm_guest', 'microphone')).rejects.toMatchObject({
+      status: 500,
+    });
+    await expect(gateway.removeParticipant(ROOM, 'm_guest')).rejects.toMatchObject({ status: 500 });
+    await expect(gateway.deleteRoom(ROOM)).rejects.toMatchObject({ status: 500 });
   });
 
   it('fails fast when nothing listens on the port', async () => {

@@ -1,4 +1,3 @@
-import { AppError } from '../../lib/errors.js';
 import { verifyPassword } from '../../lib/password.js';
 import type { AccessClaims } from '../../lib/tokens.js';
 import { isUuid } from '../../lib/uuid.js';
@@ -8,7 +7,7 @@ import type { UsersRepository } from '../auth/users.repository.js';
 import {
   type LiveKitCredentials,
   type LiveKitGateway,
-  liveKitUnavailable,
+  viaLiveKit,
 } from '../livekit/livekit.gateway.js';
 import { RATE_LIMITS, type RateLimiter } from '../rate-limit/rate-limit.service.js';
 import type { JoinRequestRecord, JoinRequestsRepository } from './join-requests.repository.js';
@@ -76,15 +75,7 @@ export function createJoinService(deps: {
   const { meetings, joinRequests, users, sessions, liveKit, rateLimiter, notifyLobby } = deps;
   const now = deps.now ?? (() => new Date());
 
-  /** LiveKit failures become `503 LIVEKIT_UNAVAILABLE`; nothing else is hidden. */
-  async function media<T>(call: () => Promise<T>): Promise<T> {
-    try {
-      return await call();
-    } catch (error) {
-      if (error instanceof AppError) throw error;
-      throw liveKitUnavailable(undefined, error);
-    }
-  }
+  const media = viaLiveKit;
 
   function callerMember(meetingId: string, auth: AccessClaims) {
     return auth.typ === 'user'

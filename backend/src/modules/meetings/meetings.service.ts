@@ -20,6 +20,7 @@ import type {
   MemberRecord,
   MemberRole,
 } from './meetings.repository.js';
+import type { MembersRepository } from './members.repository.js';
 
 export type MeetingsService = ReturnType<typeof createMeetingsService>;
 
@@ -93,12 +94,14 @@ export function canSee(
 export function createMeetingsService(deps: {
   meetings: MeetingsRepository;
   joinRequests: JoinRequestsRepository;
+  /** Audit rows for locking and unlocking (a host control, API §7). */
+  members: MembersRepository;
   users: UsersRepository;
   now?: () => Date;
   random?: RandomInt;
   hashPassword?: (password: string) => Promise<string>;
 }) {
-  const { meetings, joinRequests, users } = deps;
+  const { meetings, joinRequests, members, users } = deps;
   const now = deps.now ?? (() => new Date());
   const hashPassword = deps.hashPassword ?? defaultHashPassword;
 
@@ -246,6 +249,16 @@ export function createMeetingsService(deps: {
       }
       const updated = await meetings.updateOpen(meeting.id, changes);
       if (!updated) throw meetingEnded();
+      if (member && updated.locked !== meeting.locked) {
+        await members.audit(
+          meeting.id,
+          {
+            actorMemberId: member.id,
+            action: updated.locked ? 'meeting.locked' : 'meeting.unlocked',
+          },
+          null,
+        );
+      }
       // FR-WAIT-04: turning the waiting room off lets everyone who is waiting in.
       if (meeting.waitingRoomEnabled && updated.waitingRoomEnabled === false && member) {
         await joinRequests.admitAll(meeting.id, now(), null, {

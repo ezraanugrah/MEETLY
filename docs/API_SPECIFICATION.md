@@ -87,7 +87,7 @@ The app shows its own translated message based on `code`; `detail` is for logs a
                "allowScreenShare": true, "locked": false, "maxParticipants": 10 },
   "host": { "displayName": "Ezra Pratama" }, "myRole": "host" }
 
-// Member
+// Member (`admittedAt` is null only for a host who has not joined yet)
 { "id": "0193…", "displayName": "Alya Salsabila", "role": "cohost", "isGuest": false,
   "livekitIdentity": "m_0193…", "admittedAt": "…" }
 
@@ -242,6 +242,30 @@ All require the caller to be **host or co-host** of the meeting unless marked *h
 | `POST /meetings/{id}/end` *(host only)* | — | Deletes the LiveKit room (everyone disconnected), status `ended` | |
 
 Locking and unlocking use `PATCH /meetings/{id}` with `{ "options": { "locked": true } }`.
+
+Host controls (implemented in task 3.4, [ADR 029](adr/029-host-controls.md)):
+- **Who may act on whom.**
+  - Mute, ask to unmute and remove work only on someone ranked below the caller (host > co-host > participant). Nobody can target the host or themselves; co-hosts cannot target co-hosts.
+  - Guests can never become co-host or host (`403`).
+  - Targets must be in the meeting: admitted and not removed. Anyone else, someone still waiting, or another meeting's member is `404`.
+  - Everything on an ended or cancelled meeting answers `410`.
+- **Responses.**
+  - Members list: `{ items: Member[] }`. Order: host, co-hosts, then by arrival.
+  - Mute: `{ tracksMuted }` (0 when nothing of that source is published or the person is not connected).
+  - Mute all: `{ participantsMuted }`. Body `{ "source": "microphone" }` only; guests included, host and co-hosts excluded.
+  - Ask to unmute, remove and end: `204`.
+  - Role change: the `Member`.
+  - Transfer host: `{ host, previousHost }`.
+- **Failures.**
+  - The database changes first, so removed members and ended meetings get no new tokens.
+  - If LiveKit then fails, remove and end answer `503 LIVEKIT_UNAVAILABLE` and are safe to repeat.
+  - Badge updates after a role change or transfer are best effort. The change stands; new tokens carry the role.
+- **Audit events.**
+  - `participant.muted`, `participants.muted_all`, `participant.asked_to_unmute`, `participant.removed`.
+  - `member.role_changed` (`from`, `to`), `meeting.host_transferred`, `meeting.ended`.
+  - `meeting.locked` / `meeting.unlocked`.
+  - Written only when the action takes effect.
+- **Known gap:** LiveKit 1.13.11 does not revoke a removed participant's token; webhooks remove them again (task 3.5).
 
 Waiting-room endpoints (implemented in task 3.2):
 - **Responses.**

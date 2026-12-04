@@ -8,11 +8,14 @@
  * Needs LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET (from .env) for the same LiveKit
  * server the API uses: it reads the room from LiveKit's side to see what the token granted.
  *
- * What it does: registers a throwaway account (`smoke-<random>@example.test`), starts a meeting
+ * What it does: registers throwaway accounts (`smoke-<random>@example.test`), starts a meeting
  * with the waiting room on and screen sharing off, joins as host, lets a guest wait and admits
- * them, and connects both to LiveKit with the tokens the API issued. Then it deletes the account.
- * It connects the signalling WebSocket only: no camera, microphone or media.
+ * them, and connects both to LiveKit with the tokens the API issued (signalling WebSocket only).
+ * Then the host controls (task 3.4): role change, mute, ask to unmute, remove, end. To have a
+ * real track to mute, the `lk` CLI (if installed) joins as one member's identity and publishes
+ * its built-in demo video. At the end the accounts are deleted.
  */
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { RoomServiceClient, TrackSource } from 'livekit-server-sdk';
 import { liveKitApiUrlFrom } from '../src/config/env.js';
@@ -113,6 +116,17 @@ function connect(url: string, token: string): Promise<WebSocket> {
   });
 }
 
+/** Polls `probe` every 250 ms until it returns something, for at most `ms`. */
+async function until<T>(probe: () => Promise<T | undefined>, ms: number): Promise<T | undefined> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    const value = await probe();
+    if (value !== undefined) return value;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return undefined;
+}
+
 async function participant(roomName: string, identity: string) {
   const participants = await rooms.listParticipants(roomName);
   return participants.find((candidate) => candidate.identity === identity);
@@ -124,6 +138,9 @@ async function main(): Promise<void> {
   const password = `smoke ${randomBytes(12).toString('hex')}`;
   const sockets: WebSocket[] = [];
   let hostToken: string | undefined;
+  let memberToken: string | undefined;
+  const memberPassword = `smoke ${randomBytes(12).toString('hex')}`;
+  let publisher: ReturnType<typeof spawn> | undefined;
 
   try {
     hostToken = await step('register a throwaway host account', async () => {
@@ -311,8 +328,186 @@ async function main(): Promise<void> {
       );
       check(refused, 'tampered token must be refused');
     });
+
+    // Host controls (task 3.4).
+    // LiveKit tells a removed client to leave (a real app disconnects then); this script's bare
+    // socket ignores that, so "disconnected" is checked on LiveKit's side: not in the room.
+    const gone = (identity: string) =>
+      until(async () => ((await participant(roomName, identity)) ? undefined : true), 3_000);
+
+    const member = await step(
+      'host turns the waiting room off; a second account joins directly',
+      async () => {
+        expectStatus(
+          await api('PATCH', `/meetings/${meeting.id}`, {
+            token: hostToken,
+            body: { options: { waitingRoomEnabled: false } },
+          }),
+          200,
+          'waiting room off',
+        );
+        const registered = expectStatus(
+          await api('POST', '/auth/register', {
+            body: {
+              email: `smoke-${randomBytes(4).toString('hex')}@example.test`,
+              password: memberPassword,
+              displayName: 'Smoke Member',
+            },
+          }),
+          201,
+          'register member',
+        );
+        memberToken = registered.tokens.accessToken as string;
+        const body = expectStatus(
+          await api('POST', '/meetings/join', { token: memberToken, body: { code: meeting.code } }),
+          200,
+          'member join',
+        );
+        sockets.push(await connect(body.livekit.url, body.livekit.token));
+        return body.member as { id: string; livekitIdentity: string };
+      },
+    );
+
+    await step('host makes the member co-host and back; LiveKit shows each role', async () => {
+      for (const role of ['cohost', 'participant']) {
+        const body = expectStatus(
+          await api('PATCH', `/meetings/${meeting.id}/members/${member.id}`, {
+            token: hostToken,
+            body: { role },
+          }),
+          200,
+          `role ${role}`,
+        );
+        check(body.role === role, 'role in the answer', body);
+        const info = await participant(roomName, member.livekitIdentity);
+        check(info?.attributes.role === role, `LiveKit attribute role=${role}`, info?.attributes);
+      }
+    });
+
+    await step('a guest cannot be made co-host', async () => {
+      expectStatus(
+        await api('PATCH', `/meetings/${meeting.id}/members/${guest.member.id}`, {
+          token: hostToken,
+          body: { role: 'cohost' },
+        }),
+        403,
+        'guest co-host',
+      );
+    });
+
+    const camera = await new Promise<boolean>((resolve) => {
+      // `lk` joins as the member's identity (its own token) and publishes its built-in demo video.
+      publisher = spawn(
+        'lk',
+        ['room', 'join', '--identity', member.livekitIdentity, '--publish-demo', roomName],
+        { env: { ...process.env, LK_NO_SKILLS_PROMPT: '1' }, stdio: 'ignore' },
+      );
+      publisher.on('error', () => resolve(false));
+      publisher.on('spawn', () => resolve(true));
+    });
+    if (!camera) {
+      console.log('  - skipped the mute check: the `lk` CLI is not installed');
+    } else {
+      await step(
+        "host mutes the member's published camera; LiveKit marks the track muted",
+        async () => {
+          const track = await until(async () => {
+            const info = await participant(roomName, member.livekitIdentity);
+            return info?.tracks.find((t) => t.source === TrackSource.CAMERA && !t.muted);
+          }, 15_000);
+          check(track, 'the demo camera track is published');
+          const body = expectStatus(
+            await api('POST', `/meetings/${meeting.id}/members/${member.id}/mute`, {
+              token: hostToken,
+              body: { source: 'camera' },
+            }),
+            200,
+            'mute',
+          );
+          check(body.tracksMuted === 1, 'one track muted', body);
+          const after = await participant(roomName, member.livekitIdentity);
+          const muted = after?.tracks.find((t) => t.sid === track.sid);
+          check(muted?.muted === true, 'LiveKit reports the track muted', muted);
+        },
+      );
+    }
+
+    await step('host asks the guest to unmute (a prompt only)', async () => {
+      expectStatus(
+        await api('POST', `/meetings/${meeting.id}/members/${guest.member.id}/ask-unmute`, {
+          token: hostToken,
+          body: { source: 'microphone' },
+        }),
+        204,
+        'ask to unmute',
+      );
+    });
+
+    await step('host removes the guest: dropped from the room, rejoining refused', async () => {
+      check(await participant(roomName, guest.member.livekitIdentity), 'guest is in the room');
+      expectStatus(
+        await api('POST', `/meetings/${meeting.id}/members/${guest.member.id}/remove`, {
+          token: hostToken,
+        }),
+        204,
+        'remove',
+      );
+      check(await gone(guest.member.livekitIdentity), 'LiveKit drops the guest within 3 s');
+      const again = await api('POST', '/meetings/join', {
+        token: guestToken.token,
+        body: { code: meeting.code },
+      });
+      check(
+        again.status === 403 && again.body.code === 'REMOVED_FROM_MEETING',
+        'rejoin refused',
+        again,
+      );
+    });
+
+    {
+      // Known gap, reported but not counted as a passed check.
+      // LiveKit 1.13.11 does not revoke it (ADR 029). Task 3.5 removes such a member again when
+      // the participant_joined webhook arrives; until then this records the gap.
+      const socket = await connect(guest.livekit.url, guest.livekit.token).catch(() => undefined);
+      if (socket) {
+        console.log(
+          "  ! known gap: the removed guest's old token still connects until it expires (task 3.5)",
+        );
+        socket.close();
+        await rooms.removeParticipant(roomName, guest.member.livekitIdentity).catch(() => {});
+      } else {
+        console.log("  ✓ the removed guest's old token is refused (this LiveKit revokes it)");
+      }
+    }
+
+    await step(
+      'host ends the meeting: everyone disconnected, room deleted, no more joins',
+      async () => {
+        check(await participant(roomName, host.member.livekitIdentity), 'host is in the room');
+        expectStatus(
+          await api('POST', `/meetings/${meeting.id}/end`, { token: hostToken }),
+          204,
+          'end',
+        );
+        const left = await rooms.listRooms([roomName]);
+        check(
+          left.length === 0,
+          'the LiveKit room is gone',
+          left.map((room) => room.name),
+        );
+        const late = await api('POST', '/meetings/join', {
+          token: memberToken,
+          body: { code: meeting.code },
+        });
+        check(late.status === 410 && late.body.code === 'MEETING_ENDED', 'joining refused', late);
+      },
+    );
   } finally {
+    publisher?.kill();
     for (const socket of sockets) socket.close();
+    if (memberToken) {
+      await api('DELETE', '/me', { token: memberToken, body: { password: memberPassword } });
+    }
     if (hostToken) {
       const deleted = await api('DELETE', '/me', { token: hostToken, body: { password } });
       console.log(

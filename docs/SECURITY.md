@@ -61,7 +61,7 @@
 - Resource access by id always checks membership (no IDOR): a meeting id that the caller is not a member of returns `404`, not `403`.
 - Guests are limited to meeting lookup, join, waiting-room polling, rejoin, refresh and logout.
 - LiveKit tokens follow least privilege (see [API §8](API_SPECIFICATION.md#8-livekit-integration-contract)): explicit grants, sources limited to camera and microphone (screen share only when allowed), no admin rights, opaque identities.
-- Self-hosted LiveKit does not invalidate an existing token when someone is removed, so tokens live only 10 minutes and the API refuses to issue new ones to removed members.
+- Self-hosted LiveKit does not invalidate an existing token when someone is removed, so tokens live only 10 minutes and the API refuses to issue new ones to removed members. Checked on LiveKit 1.13.11 (2026-12-04): a removed participant's token connected again, with or without `revokeTokenTs` ([ADR 029](adr/029-host-controls.md)). Task 3.5 removes such a participant again as soon as LiveKit's `participant_joined` webhook arrives.
 
 ## 5. Meeting security
 

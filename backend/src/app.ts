@@ -24,6 +24,8 @@ import {
 import { createLiveKitGateway } from './modules/livekit/livekit.sdk-gateway.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
+import { hostControlsRoutes } from './modules/meetings/host-controls.routes.js';
+import { createHostControlsService } from './modules/meetings/host-controls.service.js';
 import { joinRoutes } from './modules/meetings/join.routes.js';
 import { createJoinService } from './modules/meetings/join.service.js';
 import { createJoinRequestsRepository } from './modules/meetings/join-requests.repository.js';
@@ -32,6 +34,7 @@ import { createLobbyNotifier } from './modules/meetings/lobby-notifier.js';
 import { createMeetingsRepository } from './modules/meetings/meetings.repository.js';
 import { meetingsRoutes } from './modules/meetings/meetings.routes.js';
 import { createMeetingsService } from './modules/meetings/meetings.service.js';
+import { createMembersRepository } from './modules/meetings/members.repository.js';
 import { createRateLimitRepository } from './modules/rate-limit/rate-limit.repository.js';
 import {
   createRateLimiter,
@@ -123,7 +126,8 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
     liveKit,
     onError: (error, context) => app.log.warn({ err: error }, `${context} failed`),
   });
-  const meetingsService = createMeetingsService({ meetings, joinRequests, users });
+  const members = createMembersRepository(deps.prisma);
+  const meetingsService = createMeetingsService({ meetings, joinRequests, members, users });
   const joinService = createJoinService({
     meetings,
     joinRequests,
@@ -140,6 +144,13 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
     rateLimiter,
     notifyLobby,
   });
+  const hostControls = createHostControlsService({
+    meetings,
+    members,
+    liveKit,
+    rateLimiter,
+    onLiveKitError: (error, context) => app.log.warn({ err: error }, `${context} failed`),
+  });
 
   app.register(authenticatePlugin, { tokens });
   app.register(
@@ -148,6 +159,7 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
       v1.register(meRoutes, { meService, rateLimiter });
       v1.register(meetingsRoutes, { meetingsService, rateLimiter });
       v1.register(joinRoutes, { joinService, lobbyService, rateLimiter });
+      v1.register(hostControlsRoutes, { hostControls });
     },
     { prefix: '/v1' },
   );

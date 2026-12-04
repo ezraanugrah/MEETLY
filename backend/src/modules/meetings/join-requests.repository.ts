@@ -104,7 +104,13 @@ function expireStaleIn(
   });
 }
 
-function writeAudit(tx: Tx, meetingId: string, audit: AuditEntry, targetMemberId: string | null) {
+/** Shared with the members repository: every host action writes one row. */
+export function writeAudit(
+  tx: Tx,
+  meetingId: string,
+  audit: AuditEntry,
+  targetMemberId: string | null,
+) {
   return tx.auditEvent.create({
     data: {
       meetingId,

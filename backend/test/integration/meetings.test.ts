@@ -8,6 +8,7 @@ import { createUsersRepository } from '../../src/modules/auth/users.repository.j
 import { createJoinRequestsRepository } from '../../src/modules/meetings/join-requests.repository.js';
 import { createMeetingsRepository } from '../../src/modules/meetings/meetings.repository.js';
 import { createMeetingsService } from '../../src/modules/meetings/meetings.service.js';
+import { createMembersRepository } from '../../src/modules/meetings/members.repository.js';
 import {
   type Account,
   addMember as addMemberRow,
@@ -169,6 +170,7 @@ describe('POST /v1/meetings', () => {
     const service = createMeetingsService({
       meetings: createMeetingsRepository(prisma),
       joinRequests: createJoinRequestsRepository(prisma),
+      members: createMembersRepository(prisma),
       users: createUsersRepository(prisma),
       random: () => draws.shift() ?? 0,
     });

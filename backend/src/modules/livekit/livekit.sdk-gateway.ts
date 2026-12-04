@@ -8,7 +8,7 @@ import {
   type VideoGrant,
 } from 'livekit-server-sdk';
 import type { LiveKitConfig } from '../../config/env.js';
-import type { LiveKitGateway, TokenRequest } from './livekit.gateway.js';
+import type { LiveKitGateway, MuteSource, TokenRequest } from './livekit.gateway.js';
 
 /** Tokens are only needed to connect; LiveKit refreshes them for connected participants (API §8). */
 export const TOKEN_TTL_SECONDS = 10 * 60;
@@ -50,10 +50,25 @@ export function tokenGrant(
   };
 }
 
-/** LiveKit answers "not found" for a room nobody has created yet (or that already closed). */
+/** LiveKit answers "not found" for a room or participant that is not there (or already gone). */
 function isNotFound(error: unknown): boolean {
   return error instanceof TwirpError && (error.status === 404 || error.code === 'not_found');
 }
+
+/** Runs `call`; "not found" means there was nothing to act on. */
+async function unlessGone<T>(call: () => Promise<T>, gone: T): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (isNotFound(error)) return gone;
+    throw error;
+  }
+}
+
+const MUTE_SOURCES: Record<MuteSource, TrackSource> = {
+  microphone: TrackSource.MICROPHONE,
+  camera: TrackSource.CAMERA,
+};
 
 /**
  * The real gateway (docs/ARCHITECTURE.md §6): the only code that touches the LiveKit SDK.
@@ -79,13 +94,8 @@ export function createLiveKitGateway(
     },
 
     async listParticipants(roomName) {
-      try {
-        const participants = await rooms.listParticipants(roomName);
-        return participants.map((participant) => participant.identity);
-      } catch (error) {
-        if (isNotFound(error)) return [];
-        throw error;
-      }
+      const participants = await unlessGone(() => rooms.listParticipants(roomName), []);
+      return participants.map((participant) => participant.identity);
     },
 
     async createToken(request) {
@@ -106,17 +116,49 @@ export function createLiveKitGateway(
     async sendData(roomName, topic, payload, destinationIdentities) {
       // LiveKit sends to the whole room when the list is empty: never broadcast by accident.
       if (destinationIdentities.length === 0) return;
-      try {
-        await rooms.sendData(
-          roomName,
-          new TextEncoder().encode(JSON.stringify(payload)),
-          DataPacket_Kind.RELIABLE,
-          { topic, destinationIdentities },
+      const data = new TextEncoder().encode(JSON.stringify(payload));
+      await unlessGone(
+        () =>
+          rooms.sendData(roomName, data, DataPacket_Kind.RELIABLE, {
+            topic,
+            destinationIdentities,
+          }),
+        undefined,
+      );
+    },
+
+    async muteTracks(roomName, identity, source) {
+      const participant = await unlessGone(() => rooms.getParticipant(roomName, identity), null);
+      if (!participant) return 0;
+      const tracks = participant.tracks.filter(
+        (track) => track.source === MUTE_SOURCES[source] && !track.muted,
+      );
+      let muted = 0;
+      for (const track of tracks) {
+        // `false` back means the participant left meanwhile.
+        const done = await unlessGone(
+          () => rooms.mutePublishedTrack(roomName, identity, track.sid, true).then(() => true),
+          false,
         );
-      } catch (error) {
-        if (isNotFound(error)) return; // nobody is in the room to tell
-        throw error;
+        if (done) muted += 1;
       }
+      return muted;
+    },
+
+    async removeParticipant(roomName, identity) {
+      // No `revokeTokenTs`: LiveKit 1.13.11 accepted a held token after removal with or without it.
+      await unlessGone(() => rooms.removeParticipant(roomName, identity), undefined);
+    },
+
+    async updateAttributes(roomName, identity, attributes) {
+      await unlessGone(
+        () => rooms.updateParticipant(roomName, identity, { attributes }).then(() => undefined),
+        undefined,
+      );
+    },
+
+    async deleteRoom(roomName) {
+      await unlessGone(() => rooms.deleteRoom(roomName), undefined);
     },
 
     async ping() {

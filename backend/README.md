@@ -57,7 +57,7 @@ Restart `npm run dev`; `GET /readyz` now lists `"livekit":"ok"`. `npm run smoke:
 | `npm run db:migrate` | `prisma migrate dev` against `DATABASE_URL` (development only) |
 | `npm run db:deploy` | `prisma migrate deploy` (applies committed migrations; CI/production) |
 | `npm run keys:jwt` | Print a new Ed25519 `JWT_PRIVATE_KEY=…` line (one per environment; never commit it) |
-| `npm run smoke:livekit` | End-to-end join check against a running API (`MEETLY_API_URL`, default `http://localhost:3000/v1`) and the LiveKit server in `.env`: throwaway account, host and guest tokens connect to LiveKit, rights read back from LiveKit, tampered token refused, account deleted |
+| `npm run smoke:livekit` | End-to-end check against a running API (`MEETLY_API_URL`, default `http://localhost:3000/v1`) and the LiveKit server in `.env`: throwaway accounts, host and guest tokens connect to LiveKit, rights read back from LiveKit, tampered token refused, then host controls (role badge, mute of a real track published by the `lk` CLI if installed, ask to unmute, remove, end), accounts deleted |
 
 ## Endpoints
 
@@ -75,7 +75,7 @@ Phase 2 adds accounts and sessions under `/v1` ([API §3–4](../docs/API_SPECIF
 | `POST /v1/auth/password/change` | user | Change the password; ends the other sessions |
 | `GET` / `PATCH` / `DELETE /v1/me` | user | Read, edit (display name, avatar URL) or delete the account |
 
-Phase 3 adds meetings, joining and LiveKit tokens ([API §5–8](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); host controls and webhooks follow in tasks 3.4–3.5:
+Phase 3 adds meetings, joining, LiveKit tokens and host controls ([API §5–8](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); webhooks follow in task 3.5:
 
 | Route | Auth | What it does |
 |---|---|---|
@@ -90,8 +90,16 @@ Phase 3 adds meetings, joining and LiveKit tokens ([API §5–8](../docs/API_SPE
 | `POST /v1/meetings/{id}/rejoin` | user/guest (admitted) | New LiveKit credentials |
 | `GET /v1/meetings/{id}/join-requests` | host, co-host | People waiting |
 | `POST /v1/meetings/{id}/join-requests/{requestId}/admit` · `/deny` · `…/admit-all` | host, co-host | Waiting-room decisions (audited) |
+| `GET /v1/meetings/{id}/members` | host, co-host | People in the meeting with roles |
+| `POST /v1/meetings/{id}/members/{memberId}/mute` | host, co-host | `{ source: "microphone" \| "camera" }` → `{ tracksMuted }`; server mute, nobody can unmute someone else |
+| `POST /v1/meetings/{id}/mute-all` | host, co-host | `{ source: "microphone" }` → `{ participantsMuted }` (not the host or co-hosts) |
+| `POST /v1/meetings/{id}/members/{memberId}/ask-unmute` | host, co-host | Prompt on `meetly.control` → `204` |
+| `POST /v1/meetings/{id}/members/{memberId}/remove` | host, co-host | Disconnect and block rejoining → `204` |
+| `PATCH /v1/meetings/{id}/members/{memberId}` | host | `{ role: "cohost" \| "participant" }` (guests cannot be co-host) |
+| `POST /v1/meetings/{id}/transfer-host` | host | `{ memberId }` → caller becomes co-host |
+| `POST /v1/meetings/{id}/end` | host | End for everyone: status `ended`, LiveKit room deleted → `204` |
 
-LiveKit credentials (task 3.3): a token for identity `m_<memberId>` with explicit grants and a 10-minute lifetime ([API §8](../docs/API_SPECIFICATION.md#8-livekit-integration-contract)). On a server without LiveKit settings (Vercel today), everything that would hand out credentials answers `503 LIVEKIT_UNAVAILABLE`; the waiting room works without it.
+Host controls act only on people ranked below the caller (host > co-host > participant) and write audit events ([ADR 029](../docs/adr/029-host-controls.md)). LiveKit credentials (task 3.3): a token for identity `m_<memberId>` with explicit grants and a 10-minute lifetime ([API §8](../docs/API_SPECIFICATION.md#8-livekit-integration-contract)). On a server without LiveKit settings (Vercel today), everything that would hand out credentials answers `503 LIVEKIT_UNAVAILABLE`; the waiting room works without it.
 
 Rate limits (API §10) answer `429 RATE_LIMITED` with `Retry-After`. Health and the landing page:
 
@@ -119,8 +127,9 @@ src/
 ├─ modules/home/          GET / landing page (EN/ID) and its route
 ├─ modules/auth/          /v1/auth/*: routes · schemas · service · users and sessions repositories · Google verifier
 ├─ modules/me/            /v1/me: routes · service
-├─ modules/meetings/      /v1/meetings: meetings, joining and the waiting room (routes · schemas · services ·
-│                         repositories · meeting-code ID generator · lobby notices)
+├─ modules/meetings/      /v1/meetings: meetings, joining, the waiting room and host controls (routes ·
+│                         schemas · services · repositories · staff guard · meeting-code ID generator ·
+│                         lobby notices)
 ├─ modules/livekit/       LiveKitGateway interface and its SDK implementation (the only code that
 │                         imports livekit-server-sdk: rooms, participants, tokens, data, ping)
 ├─ modules/rate-limit/    PostgreSQL fixed-window limiter (service · repository)
@@ -136,8 +145,9 @@ test/
 │                         rate limiter, Google verifier, meeting codes and UUIDv7, LiveKit tokens
 │                         and server calls (against a local stand-in for LiveKit's API)
 └─ integration/           health, landing page, users table, Vercel handler, every auth/account
-                          flow (FR-AUTH-01…06, FR-ACC-01, guests, Google), every meetings and join
-                          rule, against PostgreSQL; `test/fakes/livekit.ts` stands in for LiveKit
+                          flow (FR-AUTH-01…06, FR-ACC-01, guests, Google), every meetings, join and
+                          host-control rule (FR-HOST-09 on every host endpoint), against PostgreSQL;
+                          `test/fakes/livekit.ts` stands in for LiveKit
 ```
 
 ## Vercel (owner's trial, 2026-12-04)
