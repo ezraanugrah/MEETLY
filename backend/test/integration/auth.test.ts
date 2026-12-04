@@ -152,6 +152,17 @@ describe('FR-AUTH-01 register', () => {
     });
   });
 
+  it('refuses unknown fields', async () => {
+    const response = await post('/v1/auth/register', {
+      email: uniqueEmail(),
+      password: PASSWORD,
+      displayName: 'Ana',
+      isAdmin: true,
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
   it('validates the email and display name', async () => {
     const response = await post('/v1/auth/register', {
       email: 'not-an-email',

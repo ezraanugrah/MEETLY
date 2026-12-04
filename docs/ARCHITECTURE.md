@@ -163,11 +163,11 @@ Checked on 2026-12-04 against official sources (Google Maven and developer.andro
 | Navigation Compose | 2.10.2 | |
 | Lifecycle / DataStore | 2.11.1 / 1.3.0 | |
 | kotlinx-coroutines / kotlinx-serialization | 1.11.0 / 1.13.0 | |
-| Retrofit / OkHttp | 3.0.0 / 4.12.0 | OkHttp 5.5.1 exists; not adopted until compatibility with LiveKit is confirmed |
+| Retrofit / OkHttp | 3.0.0 / 4.12.1 | OkHttp 5.5.1 exists; not adopted until compatibility with LiveKit is confirmed |
 | Coil | 3.6.3 | |
 | Credential Manager / Google ID | 1.6.0 / 1.2.1 | |
 | core-splashscreen | 1.2.0 | |
-| Google Tink (token encryption) | latest stable, pinned in Phase 1 | Not yet verified |
+| Google Tink (token encryption) | `tink-android` 1.24.0 | AES-256-GCM with an Android Keystore master key ([ADR 025](adr/025-android-session-storage-and-refresh.md)) |
 | Tests | JUnit 4.13.2, kotlinx-coroutines-test, Turbine 1.2.1, MockK 1.14.13, Compose UI test (BOM), Macrobenchmark / Baseline Profile 1.5.0 | |
 
 ### 5.2 Backend
@@ -360,6 +360,7 @@ Configuration for every environment comes from environment variables; `.env.exam
 | 022 | Sessions: stateless EdDSA access tokens (15 min, `jose`) + opaque refresh tokens stored as SHA-256, rotated in a transaction, reuse revokes the family ([adr/022](adr/022-sessions-and-tokens.md)) | No database read per request; theft of a refresh token is detected; implements ADR 006 | Database check on every request; long-lived JWTs; server sessions with cookies |
 | 023 | Rate limits as fixed-window counters in PostgreSQL ([adr/023](adr/023-rate-limits-in-postgresql.md)) | Serverless instances share no memory; no extra service (Redis) to run or pay for | In-memory limiter (useless on Vercel), Redis/Upstash, Vercel Firewall rules |
 | 024 | Password hashing with Node's built-in `crypto.argon2` (argon2id, PHC strings) ([adr/024](adr/024-argon2-from-node-crypto.md)) | No native addon to compile or allow in npm's install-script list; same algorithm and format as the `argon2` package | `argon2` npm package (native build), bcrypt, scrypt |
+| 025 | Android session in one Tink-encrypted DataStore file; OkHttp authenticator refreshes once (serialised, blocking call) and only on a `WWW-Authenticate: Bearer` challenge ([adr/025](adr/025-android-session-storage-and-refresh.md)) | Refresh-token reuse ends the session, so refreshes must never overlap; a suspend refresh deadlocked OkHttp's dispatcher | `EncryptedSharedPreferences` (deprecated), suspend refresh, refresh on every `401`, timer-based refresh |
 
 Each ADR gets its own short file under `docs/adr/` when it is first implemented or changed.
 

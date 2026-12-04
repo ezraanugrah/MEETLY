@@ -61,7 +61,7 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 - Every response carries `X-Request-Id`; the app logs it with errors.
 - Lists use cursor pagination: `?limit=20&cursor=<opaque>` → `{ "items": [...], "nextCursor": "…" | null }`.
 - Join is safe to retry: a repeated call reuses the caller's membership and pending waiting-room request instead of creating new ones. The app does not retry create-meeting automatically.
-- Clients must ignore unknown fields. Breaking changes go to `/v2`.
+- Clients must ignore unknown fields in responses. The server refuses unknown fields in request bodies (`400 VALIDATION_FAILED`), so a typo such as `displayname` is not silently dropped. Breaking changes go to `/v2`.
 - Meeting codes are accepted as `1234567890`, `123 456 7890` or `123-456-7890` and returned as `"1234567890"`; the app formats them for display.
 
 ## 2. Shared objects

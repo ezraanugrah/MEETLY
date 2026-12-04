@@ -10,7 +10,7 @@ export interface MeRoutesOptions {
   rateLimiter: RateLimiter;
 }
 
-const patchMeBodySchema = z.object({
+const patchMeBodySchema = z.strictObject({
   displayName: displayNameSchema.optional(),
   avatarUrl: z
     .url({ protocol: /^https$/, error: 'must be an https URL' })
@@ -21,7 +21,7 @@ const patchMeBodySchema = z.object({
 
 /** The body is optional (Google-only accounts send none); Fastify gives `null` then. */
 const deleteMeBodySchema = z
-  .object({ password: z.string().max(1024).optional() })
+  .strictObject({ password: z.string().max(1024).optional() })
   .nullish()
   .transform((body) => body ?? {});
 

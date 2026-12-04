@@ -6,7 +6,7 @@ Updated after every completed task. Newest entries first in the log.
 |---|---|
 | Current phase | **Phase 2 — Accounts and sessions: in progress** (Phase 1 approved by the owner on 2026-12-04) |
 | Next phase | Phase 3 — Meetings API and LiveKit |
-| App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Android skeleton, design system, EN/ID language button and 🎭 mock Login/Home screens (not yet connected). **No meeting or video function works yet** |
+| App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Android skeleton, design system, EN/ID language button, data layer for accounts (encrypted session, API client) and 🎭 mock Login/Home screens (being connected in 2.3). **No meeting or video function works yet** |
 | Last updated | 2026-12-04 |
 
 ## Status legend
@@ -26,7 +26,7 @@ Acceptance criteria: [Roadmap, Phase 2](ROADMAP.md#phase-2--accounts-and-session
 | Task | Status | Date | Done when |
 |---|---|---|---|
 | 2.1 Auth API | ✅ Done | 2026-12-04 | `/v1/auth/*` (register, login, google, guest, refresh, logout, logout-all, password change) and `GET/PATCH/DELETE /v1/me` behave as in [API §3–4](API_SPECIFICATION.md#3-auth-endpoints); tests cover FR-AUTH-01…06 (API side) and FR-ACC-01; a reused refresh token revokes its whole family (test); the limits in [API §10](API_SPECIFICATION.md#10-rate-limits-initial-values-tuned-after-testing) answer `429 RATE_LIMITED` with `Retry-After` (test); no password or token appears in logs (test); the migration applies to a fresh database and to Neon; the live Vercel API answers register/login/refresh/me. **Result:** all endpoints built (`backend/src/modules/auth`, `me`, `rate-limit`), migration `auth_sessions` (identities, guest sessions, refresh tokens, rate-limit counters) applied locally and to Neon, `JWT_PRIVATE_KEY` set in Vercel (Production, Preview; sensitive). 133 backend tests pass (57 new: passwords, tokens, rate limiter, Google verifier, every auth/account flow). Google sign-in is built and tested with a stand-in Google key; it goes live with task 2.4. ADRs 022–024. Checked live on Vercel and in CI (evidence log) |
-| 2.2 Android session and data layer | ⬜ Not started | | Tokens stored encrypted (Tink AEAD in DataStore); an interceptor adds the access token; a `401` triggers one shared refresh and a retry; a failed refresh signs the user out; problem-details `code`s map to typed errors; unit tests against a mock web server |
+| 2.2 Android session and data layer | 🔧 Implemented | 2026-12-04 | Tokens stored encrypted (Tink AEAD in DataStore); an interceptor adds the access token; a `401` triggers one shared refresh and a retry; a failed refresh signs the user out; problem-details `code`s map to typed errors; unit tests against a mock web server. **Result:** new modules `:core:domain` (repository interfaces, credential rules), `:core:network` (Retrofit API, interceptor, authenticator), `:core:datastore` (encrypted session file, preferences), `:core:data` (repositories, error mapping). 25 new unit tests (credential rules 3, authenticator 7 including 8 parallel requests sharing one refresh and a wrong password not causing a refresh, encrypted store 5 including tamper and lost-key cases, repositories 8 against `MockWebServer`). Found and fixed a hang: a suspend refresh inside the authenticator deadlocked OkHttp's dispatcher ([ADR 025](adr/025-android-session-storage-and-refresh.md)). Backend: request bodies now refuse unknown fields (134 tests). Checked against the live API through the screens in 2.3 |
 | 2.3 Android screens wired to the API | ⬜ Not started | | Register, Login (email) and Home with the signed-in user's name work against the live API; reopening the app stays signed in (FR-AUTH-04); Profile with sign out, sign out of all devices, change password and delete account; every text in English and Indonesian with the language button; the 🎭 labels are removed from screens that become real; Robolectric tests; APK copied to `apk/` |
 | 2.4 Google sign-in | ⬜ Waiting for the owner | | The owner creates a free OAuth client in Google Cloud Console (Android + Web client ids); `GOOGLE_CLIENT_IDS` set on Vercel; Credential Manager wired in the app; tested on a physical phone. Until then the API answers `503 NOT_CONFIGURED` and the app's Google button says "coming soon" |
 
@@ -103,8 +103,8 @@ Exact versions are pinned in `android/gradle/libs.versions.toml` and `backend/pa
 | Toolchain | JDK 21.0.13 (Temurin), Node 26.14.0, npm 11.21.3, PostgreSQL 18.7, Gradle 9.8.1 |
 | Backend | fastify 5.12.8, jose 6.2.19, zod 4.6.7, fastify-type-provider-zod 7.0.0, Prisma 7.10.1 (+ `@prisma/adapter-pg`), TypeScript 7.0.2, Vitest 5.1.2, Biome 2.6.10, tsx 4.23.15. npm override `effect` 3.22.6 (fixes GHSA-7589-6fvf-x4pw in Prisma's config package) |
 | Android build | AGP 9.4.1 (built-in Kotlin), Kotlin 2.5.0, KSP 2.3.15, compileSdk 37.2, targetSdk 36, minSdk 26, Java/JVM target 17 |
-| Android libraries | Compose BOM 2026.12.00 (UI 1.13.1, Material 3 1.5.0), Activity Compose 1.13.0, AppCompat 1.8.0, Core KTX 1.19.1, Core Splashscreen 1.2.0, Lifecycle 2.11.1, Navigation Compose 2.10.2, Hilt 2.61 (+ `kotlin-metadata-jvm` 2.5.0 on the KSP path, [ADR-020](ARCHITECTURE.md#10-architecture-decision-records-summary)), AndroidX Hilt 1.4.0, kotlinx-serialization 1.13.0, kotlinx-coroutines 1.11.0 |
-| Android tests | JUnit 4.13.2, Robolectric 4.18.1 (Compose UI tests and screenshots on the JVM), AndroidX Test ext-junit 1.3.0 |
+| Android libraries | Compose BOM 2026.12.00 (UI 1.13.1, Material 3 1.5.0), Activity Compose 1.13.0, AppCompat 1.8.0, Core KTX 1.19.1, Core Splashscreen 1.2.0, Lifecycle 2.11.1, Navigation Compose 2.10.2, Hilt 2.61 (+ `kotlin-metadata-jvm` 2.5.0 on the KSP path, [ADR-020](ARCHITECTURE.md#10-architecture-decision-records-summary)), AndroidX Hilt 1.4.0, kotlinx-serialization 1.13.0, kotlinx-coroutines 1.11.0, Retrofit 3.0.0, OkHttp 4.12.1, DataStore 1.3.0, Tink 1.24.0 |
+| Android tests | JUnit 4.13.2, Robolectric 4.18.1 (Compose UI tests and screenshots on the JVM), AndroidX Test ext-junit 1.3.0, OkHttp MockWebServer 4.12.1 |
 
 ## Evidence log
 
@@ -112,6 +112,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 | Date | What | Where | Result |
 |---|---|---|---|
+| 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test` with the new data layer | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass; 57 Android tests, 0 failures (network 7, data 8, datastore 5, domain 3, model 6, design system 14, app 7, onboarding 2, auth 2, home 3) |
 | 2026-12-04 | Accounts API live on Vercel (commit `31fd3f5`, Neon migrated): register → `/me` → refresh → reuse of the old refresh token → login (wrong, right) → duplicate email → guest → guest on `/me` → guest logout → Google without client id → delete account → login after deletion | `meetly-tawny-one.vercel.app` from the owner's Mac (script printing status codes only; the test account was deleted at the end) | ✅ 201, 200, 401 without token, 200, 401 on reuse and 401 for the newer token of the revoked family, 401 `INVALID_CREDENTIALS`, 200, 409 `EMAIL_TAKEN`, 201, 403 `FORBIDDEN`, 204, 503 `NOT_CONFIGURED`, 204, 401. All from `sin1`; about 0.1–0.5 s per request, 1.9 s for the first (cold start) |
 | 2026-12-04 | Backend CI on commit `31fd3f5` (run 47287303339) | GitHub-hosted `ubuntu-latest`, PostgreSQL 18 service | ✅ Lint, type-check, 133 tests, build, audit |
 | 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :app:exportDebugApk` | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass; 32 tests, 0 failures (model 6, design system 12, onboarding 2, auth 2, home 3, app screenshots 7). APK `apk/Meetly-0.1.0-debug.apk` (15 MB) |
@@ -124,6 +125,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 ## Change log
 
+- **2026-12-04** — Task 2.2: Android session and data layer (encrypted session store, Retrofit API with token refresh, repositories with typed errors); ADR 025. Backend request bodies refuse unknown fields. Android: 57 tests; backend: 134 tests.
 - **2026-12-04** — Task 2.1: accounts and sessions API (register, login, Google, guest, refresh with rotation and reuse detection, logout, logout-all, password change, `/v1/me`), PostgreSQL rate limits; migration applied to Neon; 133 backend tests.
 - **2026-12-04** — Owner approved Phase 1 and asked to keep going until the app is finished; Phase 2 (accounts and sessions) started with the task criteria above.
 - **2026-12-04** — Owner asked for both languages everywhere with a language button (translate icon + `EN`/`ID`): `LanguageToggle` added to the design system and to Onboarding, Login and Home; the same button on the web landing page. Android: 34 tests; backend: 76 tests.

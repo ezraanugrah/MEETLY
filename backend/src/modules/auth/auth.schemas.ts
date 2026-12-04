@@ -4,6 +4,7 @@ import type { GuestRecord } from './sessions.repository.js';
 import type { UserRecord } from './users.repository.js';
 
 // Requests ------------------------------------------------------------------
+// Strict: unknown fields are refused with VALIDATION_FAILED (docs/SECURITY.md §8).
 
 /** Trimmed and lower-cased; the column is citext, so case never matters anyway. */
 export const emailSchema = z
@@ -28,31 +29,31 @@ const deviceLabelSchema = z.string().trim().min(1).max(80).optional();
 
 const refreshTokenSchema = z.string().min(1).max(200);
 
-export const registerBodySchema = z.object({
+export const registerBodySchema = z.strictObject({
   email: emailSchema,
   password: passwordInput,
   displayName: displayNameSchema,
   deviceLabel: deviceLabelSchema,
 });
 
-export const loginBodySchema = z.object({
+export const loginBodySchema = z.strictObject({
   email: emailSchema,
   password: passwordInput.min(1, { error: 'is required' }),
   deviceLabel: deviceLabelSchema,
 });
 
-export const googleBodySchema = z.object({
+export const googleBodySchema = z.strictObject({
   idToken: z.string().min(1).max(4096),
   deviceLabel: deviceLabelSchema,
 });
 
-export const guestBodySchema = z.object({ displayName: displayNameSchema });
+export const guestBodySchema = z.strictObject({ displayName: displayNameSchema });
 
-export const refreshBodySchema = z.object({ refreshToken: refreshTokenSchema });
+export const refreshBodySchema = z.strictObject({ refreshToken: refreshTokenSchema });
 
-export const logoutBodySchema = z.object({ refreshToken: refreshTokenSchema });
+export const logoutBodySchema = z.strictObject({ refreshToken: refreshTokenSchema });
 
-export const changePasswordBodySchema = z.object({
+export const changePasswordBodySchema = z.strictObject({
   currentPassword: passwordInput.min(1, { error: 'is required' }),
   newPassword: passwordInput,
 });
