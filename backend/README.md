@@ -50,8 +50,10 @@ Every response carries `X-Request-Id` (a well-formed incoming value is reused, o
 ## Layout
 
 ```
+index.ts                  Vercel entrypoint (see "Vercel" below); not used locally
 src/
 ├─ server.ts              start-up, graceful shutdown (SIGINT/SIGTERM)
+├─ vercel.ts              request handler for Vercel Functions
 ├─ app.ts                 buildApp(config, deps): Fastify instance (tests inject their own deps)
 ├─ config/env.ts          zod-validated environment
 ├─ plugins/               request id, problem-details error + 404 handlers
@@ -64,8 +66,25 @@ prisma/
 test/
 ├─ global-setup.ts        applies migrations to the test database
 ├─ unit/                  env, errors, request id, logger redaction
-└─ integration/           health endpoints and the users table, against PostgreSQL
+└─ integration/           health endpoints, the users table and the Vercel handler, against PostgreSQL
 ```
+
+## Vercel (owner's trial, 2026-12-04)
+
+The owner connected this repository to a Vercel project, so every push to `main` deploys the API as a Vercel Function. The same code runs locally; only the entrypoint differs.
+
+| Vercel project setting | Value |
+|---|---|
+| Root Directory | `backend` |
+| Framework Preset | Fastify |
+| Node.js Version | 26.x |
+| Build Command | default (`npm run build`) |
+
+- **Entrypoint:** Vercel serves the first of `app`, `index`, `server`, `src/app`, `src/index`, `src/server` (`.ts`/`.js`) that imports `fastify`. `index.ts` is first, so it must stay at the top level with its `import 'fastify'`. Without it Vercel would pick `src/app.ts`, which builds the app but never serves it.
+- **TypeScript:** Vercel compiles with its own temporary `tsconfig.json` in `/tmp` that extends ours. `tsconfig.json` therefore sets `typeRoots` explicitly; otherwise `types: ["node"]` is looked up in `/tmp` and the build fails with `TS2688`.
+- **Environment:** set `DATABASE_URL` (a hosted PostgreSQL) in the Vercel project's Environment Variables, then apply migrations with `DATABASE_URL=<hosted url> npm run db:deploy`. Until it is set, every request returns `503` problem+json with `code: "NOT_CONFIGURED"`, and the function log names the missing variable. Vercel sets `NODE_ENV=production`.
+- **Check a build locally** with the same CLI version Vercel uses (shown at the top of its build log), from a copy of the repository so `.vercel/` and `.env.local` stay out of this checkout: `vercel link`, `vercel pull --environment=production`, `vercel build --prod`.
+- **Limits:** Vercel runs the HTTP API only. LiveKit (audio and video) cannot run on Vercel. The Hobby plan is for non-commercial use.
 
 ## Database and migrations
 

@@ -52,6 +52,8 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 | `MEETING_LOCKED` | 423 | Host locked the meeting |
 | `RATE_LIMITED` | 429 | Too many requests; `Retry-After` header set |
 | `LIVEKIT_UNAVAILABLE` | 503 | Media server unreachable |
+| `NOT_READY` | 503 | `/readyz`: a dependency (database, later LiveKit) is not reachable; `checks` lists each one |
+| `NOT_CONFIGURED` | 503 | The server's environment is invalid (e.g. `DATABASE_URL` missing on Vercel); details only in server logs |
 | `INTERNAL` | 500 | Unexpected error (details only in server logs) |
 
 ### Other conventions

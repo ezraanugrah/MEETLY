@@ -6,6 +6,9 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": ["node"],
+    // Explicit so `types` still resolves when another config extends this one from a
+    // different folder (Vercel's build writes its own tsconfig in /tmp that extends this file).
+    "typeRoots": ["./node_modules/@types"],
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -22,5 +25,5 @@
 
     "noEmit": true
   },
-  "include": ["src", "test", "prisma.config.ts", "vitest.config.ts"]
+  "include": ["index.ts", "src", "test", "prisma.config.ts", "vitest.config.ts"]
 }

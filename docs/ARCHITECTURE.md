@@ -326,10 +326,11 @@ Nothing paid is created without the owner's approval. Hosting outside Indonesia 
 | Environment | API | Database | LiveKit | Who uses it |
 |---|---|---|---|---|
 | Local | `npm run dev` on the Mac (port 3000) | PostgreSQL 18 (Postgres.app) | `livekit-server --dev` (ports 7880/7881, UDP range) or LiveKit Cloud Build | Developer, emulator (`10.0.2.2`), phones on the same Wi-Fi |
+| Vercel trial (owner, 2026-12-04) | Vercel Function on the Hobby plan (`backend/index.ts`), deployed on every push to `main` | None yet: needs a hosted PostgreSQL (owner's approval) | Not possible on Vercel | Owner |
 | Staging (Phase 8, approval needed) | Small container host | Managed PostgreSQL | Self-hosted VM or Cloud | Owner and testers |
 | Production (after pilot) | Decided with real usage data | Managed PostgreSQL with backups and point-in-time recovery | Decided from pilot costs | Users |
 
-Configuration for every environment comes from environment variables; `.env.example` documents them. CI (GitHub Actions) builds and tests both projects on every pull request; deployment is manual until the owner approves automated deploys.
+Configuration for every environment comes from environment variables; `.env.example` documents them. CI (GitHub Actions) builds and tests both projects on every pull request; deployment is manual until the owner approves automated deploys. Exception: the owner connected the repository to Vercel on 2026-12-04 as a trial, so Vercel builds and deploys the API from `main` (see `backend/README.md`, section Vercel).
 
 ## 10. Architecture decision records (summary)
 
@@ -355,6 +356,7 @@ Configuration for every environment comes from environment variables; `.env.exam
 | 018 | Backend on TypeScript 7 with Biome for lint and format | TS 7 works with every tool we use (Prisma's generated client, Vitest, tsx); Biome is one fast tool instead of ESLint + Prettier | TypeScript 6, ESLint + Prettier |
 | 019 | Compose text fields use the state-based API (`TextFieldState`, input/output transformations, `SecureTextField`) | The value-based fields are deprecated in Compose 1.13; output transformations keep the cursor right when formatting meeting IDs | Value-based `TextField` + `VisualTransformation` |
 | 020 | Dagger 2.61 runs with `kotlin-metadata-jvm` raised to the Kotlin version (2.5.0) on the KSP path | Dagger's own 2.3.21 cannot read Kotlin 2.5 metadata (build fails); remove when Dagger ships a newer one | Downgrade Kotlin (loses AGP 9.4 built-in Kotlin alignment) |
+| 021 | The API can also run as a Vercel Function through `backend/index.ts` (owner's trial, 2026-12-04) | Owner's choice; same code as the local server, free for non-commercial use | Container host only (ADR 003 plan) |
 
 Each ADR gets its own short file under `docs/adr/` when it is first implemented or changed.
 
