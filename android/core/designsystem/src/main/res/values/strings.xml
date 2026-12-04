@@ -94,4 +94,6 @@
     <string name="ds_catalog_dialog_confirm">Leave</string>
     <string name="ds_catalog_dialog_dismiss">Stay</string>
     <string name="ds_catalog_tagline">Meet Without Limits</string>
+    <string name="ds_language_toggle_to_id">Language: English. Switch to Indonesian.</string>
+    <string name="ds_language_toggle_to_en">Language: Indonesian. Switch to English.</string>
 </resources>

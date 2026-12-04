@@ -131,6 +131,7 @@ Every component lives in `:core:designsystem`, has light/dark previews, and is s
 | `RoleBadge` | Host, Co-host, Guest | |
 | `MediaStateIcon` | Mic on/off, camera on/off | Off = `danger` |
 | `SegmentedTabs` | 2–3 segments | Chat Everyone / Private |
+| `LanguageToggle` | Pill: translate icon + current language code (`EN` / `ID`); tap switches to the other language | Owner's request (2026-12-04). On Onboarding, Login and Home headers, and on the web landing page |
 | `ChatBubble` | Incoming (name + time), outgoing (time + sent state), system message | |
 | `MessageInput` | Text field + send button | Send disabled when empty |
 | `MeetingTopBar` | Title, elapsed time, participant count, audio-route button, more | |
@@ -170,6 +171,7 @@ Every component lives in `:core:designsystem`, has light/dark previews, and is s
 ## 10. Localization
 
 - All user-facing text in string resources: English in `values/`, Indonesian in `values-in/` (Android's resource code for Indonesian).
-- Per-app language setting (Android 13+ system picker, in-app picker on older versions).
+- The app follows the phone's language until the user taps `LanguageToggle` (EN ⇄ ID) in a screen header; AppCompat stores that choice (per-app language, also visible in the Android 13+ system settings). The full language setting comes with Settings (Phase 7).
+- The web landing page (`GET /` of the API) picks English or Indonesian from the browser and has the same EN/ID button.
 - No text inside images. Dates and times formatted with the user's locale (e.g. "Sel, 28 Jan 2025" / "Tue, Jan 28, 2025").
 - Indonesian copy uses the informal "kamu", consistent across the app.

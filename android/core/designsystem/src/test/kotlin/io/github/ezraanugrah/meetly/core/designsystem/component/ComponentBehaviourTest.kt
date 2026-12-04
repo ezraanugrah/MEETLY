@@ -16,6 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.util.Locale
 
 /** Compose UI tests on the JVM (Robolectric), so they run in CI without an emulator. */
 @RunWith(AndroidJUnit4::class)
@@ -24,6 +25,25 @@ class ComponentBehaviourTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `language toggle names the current language and switches to the other`() {
+        var picked: AppLanguage? = null
+        compose.setContent {
+            MeetlyTheme { LanguageToggle(current = AppLanguage.English, onClick = { picked = AppLanguage.English.other }) }
+        }
+        compose.onNodeWithContentDescription("Language: English. Switch to Indonesian.").performClick()
+        assertEquals(AppLanguage.Indonesian, picked)
+    }
+
+    @Test
+    fun `app language maps both Indonesian codes`() {
+        assertEquals(AppLanguage.Indonesian, AppLanguage.of(Locale.forLanguageTag("in")))
+        assertEquals(AppLanguage.Indonesian, AppLanguage.of(Locale.forLanguageTag("id-ID")))
+        assertEquals(AppLanguage.English, AppLanguage.of(Locale.forLanguageTag("en-US")))
+        assertEquals(AppLanguage.English, AppLanguage.of(Locale.forLanguageTag("fr")))
+        assertEquals(AppLanguage.English, AppLanguage.of(null))
+    }
 
     @Test
     fun `button calls onClick`() {

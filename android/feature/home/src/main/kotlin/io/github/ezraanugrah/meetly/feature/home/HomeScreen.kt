@@ -35,6 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ezraanugrah.meetly.core.designsystem.component.ActionTile
 import io.github.ezraanugrah.meetly.core.designsystem.component.Avatar
+import io.github.ezraanugrah.meetly.core.designsystem.component.LanguageToggle
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetingCard
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyAccent
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyNavItem
@@ -136,6 +137,8 @@ private fun Greeting(state: HomeUiState) {
             )
         }
         Spacer(Modifier.width(12.dp))
+        LanguageToggle()
+        Spacer(Modifier.width(8.dp))
         Avatar(name = state.firstName, size = 44.dp)
     }
 }

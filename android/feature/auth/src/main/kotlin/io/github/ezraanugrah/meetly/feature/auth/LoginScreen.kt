@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyButton
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyButtonStyle
+import io.github.ezraanugrah.meetly.core.designsystem.component.LanguageToggle
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyLogo
 import io.github.ezraanugrah.meetly.core.designsystem.component.MockUiBanner
 import io.github.ezraanugrah.meetly.core.designsystem.component.SocialButton
@@ -74,6 +75,7 @@ fun LoginScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
                         }
                     }
                 },
+                actions = { LanguageToggle(Modifier.padding(end = 12.dp)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },

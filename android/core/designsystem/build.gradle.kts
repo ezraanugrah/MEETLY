@@ -9,4 +9,6 @@ android {
 
 dependencies {
     implementation(projects.core.model)
+    // Per-app language switching (LanguageToggle).
+    implementation(libs.androidx.appcompat)
 }

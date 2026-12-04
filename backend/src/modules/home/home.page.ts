@@ -54,7 +54,8 @@ interface Strings {
   readyz: string;
   source: string;
   footer: string;
-  switchTo: string;
+  /** Accessible name of the language button (it shows only the current language code). */
+  switchLabel: string;
 }
 
 const STRINGS: Record<HomeLanguage, Strings> = {
@@ -78,7 +79,7 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     readyz: 'Readiness check',
     source: 'Source code on GitHub',
     footer: 'Phase 1 — foundations. Sign-in and meetings are not available yet.',
-    switchTo: 'Bahasa Indonesia',
+    switchLabel: 'Language: English. Switch to Bahasa Indonesia',
   },
   id: {
     title: 'Meetly — Meet Without Limits',
@@ -101,9 +102,13 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     readyz: 'Cek kesiapan',
     source: 'Kode sumber di GitHub',
     footer: 'Phase 1 — fondasi. Login dan meeting belum tersedia.',
-    switchTo: 'English',
+    switchLabel: 'Bahasa: Indonesia. Ganti ke English',
   },
 };
+
+// Material Symbols Rounded "translate" (Apache License 2.0), as in the app's language button.
+const TRANSLATE_PATH =
+  'm603-202-34 97q-4 11-14 18t-22 7q-20 0-32.5-16.5T496-133l152-402q5-11 15-18t22-7h30q12 0 22 7t15 18l152 403q8 19-4 35.5T868-80q-13 0-22.5-7T831-106l-34-96H603ZM362-401 188-228q-11 11-27.5 11.5T132-228q-11-11-11-28t11-28l174-174q-35-35-63.5-80T190-640h84q20 39 40 68t48 58q33-33 68.5-92.5T484-720H80q-17 0-28.5-11.5T40-760q0-17 11.5-28.5T80-800h240v-40q0-17 11.5-28.5T360-880q17 0 28.5 11.5T400-840v40h240q17 0 28.5 11.5T680-760q0 17-11.5 28.5T640-720h-76q-21 72-63 148t-83 116l96 98-30 82-122-125Zm266 129h144l-72-204-72 204Z';
 
 // Material Symbols Rounded "videocam" (filled), the app icon glyph (Apache License 2.0).
 const LOGO_PATH =
@@ -117,6 +122,10 @@ const STYLE = `
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:flex;justify-content:center}
 main{width:100%;max-width:560px;padding:40px 20px 32px}
 header{display:flex;align-items:center;gap:16px}
+.brand{flex:1;min-width:0}
+.lang{display:inline-flex;align-items:center;gap:6px;padding:8px 14px 8px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--outline);color:var(--muted);font-size:15px;font-weight:700;letter-spacing:.02em;flex:none}
+.lang svg{width:22px;height:22px;fill:currentColor}
+.lang:hover,.lang:focus-visible{text-decoration:none;border-color:var(--primary);color:var(--primary)}
 .logo{width:56px;height:56px;border-radius:16px;background:var(--primary);display:grid;place-items:center;flex:none}
 .logo svg{width:32px;height:32px;fill:var(--on-primary)}
 h1{margin:0;font-size:28px;line-height:1.2;letter-spacing:-.01em}
@@ -162,7 +171,8 @@ export function renderHomePage({ lang, database }: HomePageInput): string {
 <main>
 <header>
 <div class="logo" aria-hidden="true"><svg viewBox="0 -960 960 960"><path d="${LOGO_PATH}"/></svg></div>
-<div><h1>Meetly</h1><p class="tagline">Meet Without Limits</p></div>
+<div class="brand"><h1>Meetly</h1><p class="tagline">Meet Without Limits</p></div>
+<a class="lang" href="/?lang=${other}" hreflang="${other}" aria-label="${t.switchLabel}"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="${TRANSLATE_PATH}"/></svg>${lang.toUpperCase()}</a>
 </header>
 <p class="badge"><span class="dot" aria-hidden="true"></span>${t.online}</p>
 <p class="intro">${t.intro}</p>
@@ -188,7 +198,7 @@ export function renderHomePage({ lang, database }: HomePageInput): string {
 <li><a href="${SOURCE_URL}" rel="noopener">${t.source}</a></li>
 </ul>
 </section>
-<footer><span>${t.footer}</span><a href="/?lang=${other}" hreflang="${other}" lang="${other}">${t.switchTo}</a></footer>
+<footer><span>${t.footer}</span></footer>
 </main>
 </body>
 </html>

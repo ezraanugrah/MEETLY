@@ -92,4 +92,6 @@
     <string name="ds_catalog_dialog_confirm">Keluar</string>
     <string name="ds_catalog_dialog_dismiss">Tetap di sini</string>
     <string name="ds_catalog_tagline">Meet Without Limits</string>
+    <string name="ds_language_toggle_to_id">Bahasa: Inggris. Ganti ke Bahasa Indonesia.</string>
+    <string name="ds_language_toggle_to_en">Bahasa: Indonesia. Ganti ke bahasa Inggris.</string>
 </resources>

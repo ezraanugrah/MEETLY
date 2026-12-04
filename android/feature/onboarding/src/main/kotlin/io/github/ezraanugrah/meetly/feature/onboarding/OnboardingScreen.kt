@@ -2,8 +2,8 @@ package io.github.ezraanugrah.meetly.feature.onboarding
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetingIllustration
+import io.github.ezraanugrah.meetly.core.designsystem.component.LanguageToggle
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyButton
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyButtonStyle
 import io.github.ezraanugrah.meetly.core.designsystem.component.MeetlyLogo
@@ -53,7 +54,12 @@ fun OnboardingScreen(onFinished: () -> Unit, modifier: Modifier = Modifier) {
                 .padding(horizontal = MeetlyTheme.spacing.screen, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterEnd) {
+            Row(
+                Modifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                LanguageToggle()
                 if (!isLast) {
                     MeetlyButton(stringResource(R.string.onboarding_skip), onClick = onFinished, style = MeetlyButtonStyle.Text)
                 }

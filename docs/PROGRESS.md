@@ -106,6 +106,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 ## Change log
 
+- **2026-12-04** — Owner asked for both languages everywhere with a language button (translate icon + `EN`/`ID`): `LanguageToggle` added to the design system and to Onboarding, Login and Home; the same button on the web landing page. Android: 34 tests; backend: 76 tests.
 - **2026-12-04** — Owner deleted the Vercel project and asked for a new one: project `meetly` recreated with the same settings (Root Directory `backend`, preset Fastify, Node 26.x), connected to the GitHub repository, Neon `meetly-db` reconnected (data kept).
 - **2026-12-04** — Backend: landing page at `/` (owner asked; the repository's website link points to the Vercel address) instead of a 404: English/Indonesian, live database status, links to the checks and GitHub. 76 backend tests.
 - **2026-12-04** — Vercel trial working: Neon Postgres (Free, Singapore) connected through the Vercel Marketplace, migrations applied, function moved to `sin1`.

@@ -47,12 +47,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.ezraanugrah.meetly.core.designsystem.R
 import io.github.ezraanugrah.meetly.core.designsystem.component.ActionTile
+import io.github.ezraanugrah.meetly.core.designsystem.component.AppLanguage
 import io.github.ezraanugrah.meetly.core.designsystem.component.Avatar
 import io.github.ezraanugrah.meetly.core.designsystem.component.ComingSoonBadge
 import io.github.ezraanugrah.meetly.core.designsystem.component.ConfirmDialog
 import io.github.ezraanugrah.meetly.core.designsystem.component.ControlButton
 import io.github.ezraanugrah.meetly.core.designsystem.component.EmptyState
 import io.github.ezraanugrah.meetly.core.designsystem.component.IncomingChatBubble
+import io.github.ezraanugrah.meetly.core.designsystem.component.LanguageToggle
 import io.github.ezraanugrah.meetly.core.designsystem.component.LeaveButton
 import io.github.ezraanugrah.meetly.core.designsystem.component.MediaKind
 import io.github.ezraanugrah.meetly.core.designsystem.component.MediaStateIcon
@@ -363,6 +365,10 @@ private fun NavigationSamples() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var nav by rememberSaveable { mutableIntStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LanguageToggle()
+            LanguageToggle(current = AppLanguage.Indonesian, onClick = {})
+        }
         PagerIndicator(pageCount = 3, currentPage = 1)
         SegmentedTabs(
             options = listOf(stringResource(R.string.ds_catalog_tab_everyone), stringResource(R.string.ds_catalog_tab_private)),

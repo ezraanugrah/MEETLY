@@ -30,6 +30,10 @@ describe('renderHomePage', () => {
     expect(html).toContain('Server online');
     expect(html).toContain('<dd class="ok">Connected</dd>');
     expect(html).toContain('href="/?lang=id"');
+    // Language button: translate icon + current language code, switches to the other one.
+    expect(html).toMatch(
+      /<a class="lang" href="\/\?lang=id"[^>]*aria-label="[^"]+">.*<\/svg>EN<\/a>/,
+    );
     expect(html).toContain('https://github.com/ezraanugrah/MEETLY');
   });
 
@@ -38,7 +42,7 @@ describe('renderHomePage', () => {
     expect(html).toContain('<html lang="id">');
     expect(html).toContain('Server aktif');
     expect(html).toContain('<dd class="bad">Tidak terjangkau</dd>');
-    expect(html).toContain('href="/?lang=en"');
+    expect(html).toMatch(/<a class="lang" href="\/\?lang=en"[^>]*>.*<\/svg>ID<\/a>/);
   });
 
   it('loads nothing from other sites (no scripts, fonts or images)', () => {
