@@ -21,15 +21,17 @@ flowchart LR
     P1 --> P2[Phase 2<br/>Accounts]
     P1 --> P3[Phase 3<br/>Meetings API + LiveKit]
     P2 --> P3
-    P3 --> P4[Phase 4<br/>Real-time calls on Android]
+    P3 --> P6[Phase 6<br/>Web app for laptops<br/>+ join by link]
+    P6 --> P4[Phase 4<br/>Real-time calls on Android]
     P4 --> P5[Phase 5<br/>Host controls · waiting room · chat]
-    P5 --> P6[Phase 6<br/>Web app for laptops]
-    P6 --> P7[Phase 7<br/>Schedule · history · settings · polish]
+    P5 --> P7[Phase 7<br/>Schedule · history · settings · polish]
     P7 --> P8[Phase 8<br/>Hardening · 10-person test · pilot]
     P8 --> L[Later phases]
 ```
 
 Why this order: the backend decides who may join, so meetings and tokens (Phase 3) must exist before the Android call screens (Phase 4) can be tested for real. Phase 4 starts with a spike because LiveKit's Android SDK and our newer toolchain are the biggest technical unknown (risk R3).
+
+**Order changed by the owner (2026-12-04):** the owner opens Meetly on the Mac first and joins from the phone through a shared link. So the web app (Phase 6, keeping its number) comes right after the meetings API, and the first meetings are Mac browser ↔ phone (browser or app through the link). The Android call screens (Phase 4) follow.
 
 ## 3. Estimated duration
 
@@ -121,7 +123,7 @@ Deliverables: the 13 planning documents, environment check, verified dependency 
 
 **Acceptance criteria:** FR-PART-01, FR-HOST-01…08, FR-WAIT-01…04, FR-PASS-01…02, FR-CHAT-01…05, FR-END-02…03, FR-GUEST-01…02 pass on real devices.
 
-### Phase 6 — Web app for laptops (Windows and macOS) *(added 2026-12-04, waiting for owner confirmation)*
+### Phase 6 — Web app for laptops (Windows and macOS) *(confirmed by the owner 2026-12-04; comes right after Phase 3)*
 
 The owner wants Meetly on Windows and Mac laptops as well as Android phones. Laptops use a **web app in the browser** (Chrome, Edge, Safari, Firefox) built on LiveKit's JavaScript SDK and the same Meetly API, so laptop and phone users meet in the same rooms. Details and alternatives: [Architecture §13](ARCHITECTURE.md#13-laptop-client-windows-and-macos).
 
@@ -129,7 +131,7 @@ The owner wants Meetly on Windows and Mac laptops as well as Android phones. Lap
 |---|---|
 | 6.1 | `web/` project (React + TypeScript + Vite), design tokens from [Design System](DESIGN_SYSTEM.md) as CSS variables, EN/ID, light/dark |
 | 6.2 | Web sign-in (email, Google, guest) with refresh token in an `HttpOnly` cookie; API: CORS allowlist and CSRF protection for cookie requests |
-| 6.3 | Join by ID or link, pre-join (camera/mic preview, device pickers), meeting room (gallery/speaker, controls), reconnection banner |
+| 6.3 | Join by ID or **invite link** (`/j/<meeting ID>`, shared from the meeting; opens the join page in any browser, including a phone's), pre-join (camera/mic preview, device pickers), meeting room (gallery/speaker, controls), reconnection banner |
 | 6.4 | Participants, host controls, waiting room, password and chat — same rules as Android, enforced by the API |
 | 6.5 | Laptop keyboard and window behaviour: shortcuts for mic/camera, resizable layout, tab-hidden handling |
 | 6.6 | Optional: installable app (PWA) — free; a signed desktop app (Tauri/Electron) only if the owner wants it (code-signing costs need approval) |

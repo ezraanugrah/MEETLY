@@ -5,7 +5,7 @@ Updated after every completed task. Newest entries first in the log.
 | | |
 |---|---|
 | Current phase | **Phase 2 — Accounts and sessions: in progress** (Phase 1 approved by the owner on 2026-12-04) |
-| Next phase | Phase 3 — Meetings API and LiveKit |
+| Next phase | Phase 3 — Meetings API and LiveKit (started), then Phase 6 — web app on the Mac with invite links (owner's order) |
 | App code | Backend on Vercel: health, landing page, and the accounts API (register, sign-in, guests, sessions, profile, account deletion). Android app with working accounts against that API: Welcome, Sign in, Register, Home (your name), Profile, Change password, delete account; English/Indonesian everywhere. APK in `apk/`. **No meeting or video function works yet** |
 | Last updated | 2026-12-04 |
 
@@ -18,6 +18,21 @@ Updated after every completed task. Newest entries first in the log.
 | 🎭 Mock UI | Screen exists but uses fake data/behaviour; labelled in the app |
 | 🔧 Implemented | Connected to the real backend/LiveKit; automated tests pass |
 | ✅ Verified | Acceptance criteria checked on real devices with the real backend and LiveKit; evidence recorded below |
+
+## Phase 3 — Meetings API and LiveKit *(next; criteria written 2026-12-04)*
+
+Acceptance criteria: [Roadmap, Phase 3](ROADMAP.md#phase-3--meetings-api-and-livekit-integration). Backend only; the Android meeting screens are Phase 4.
+
+| Task | Status | Date | Done when |
+|---|---|---|---|
+| 3.1 Meetings API | ⬜ Not started | | Create (instant and scheduled), list, get, update, cancel and lookup behave as in the [API specification](API_SPECIFICATION.md); 10-digit codes are random in 1 000 000 000–9 999 999 999 ([Database §6](DATABASE.md#6-code-generation-for-meeting-ids)) and unique (a test generates 10,000 without a duplicate); only the host may change or cancel; tests for every rule |
+| 3.2 Join flow | ⬜ Not started | | Every rule of the join section of the API specification (ended or cancelled meeting, lock, password with its own rate limit, waiting room requests, polling, admit/deny, rejoin reusing the membership) has a test; guests can join with a name only |
+| 3.3 `LiveKitGateway` | ⬜ Not started | | The only code that touches the LiveKit SDK; tokens have explicit grants (never `roomAdmin`), 10-minute TTL, identity `m_<memberId>`; room limits set on creation; unit tests verify the token claims; **a token from the API connects to a real LiveKit server** (local server on the Mac, checked with the `lk` CLI) |
+| 3.4 Host controls | ⬜ Not started | | Mute, mute all, remove, co-host, transfer host, lock, end for everyone; each checks the caller's role in the database and writes an audit event; authorization tests for participant, guest and non-member callers on every endpoint (FR-HOST-09) |
+| 3.5 LiveKit webhooks | ⬜ Not started | | Signature verified; replaying an event changes nothing (test); meeting status and attendance follow room and participant events |
+| 3.6 Cleanup, OpenAPI, contract tests | ⬜ Not started | | Stale waiting-room requests and empty meetings are cleaned up; `openapi.yaml` generated from the schemas and checked in CI; contract tests compare responses with it |
+
+LiveKit server while building: the local server on the Mac, built from LiveKit's official source (decision 7; Go 1.27 was already installed). Tests use a fake gateway; the real-server check uses the `lk` CLI.
 
 ## Phase 2 — Accounts and sessions
 
@@ -88,11 +103,12 @@ Columns fill in as phases progress.
 
 | # | Decision | Proposed |
 |---|---|---|
+| 10 | LiveKit server for meetings between the Mac and a phone that is **not** on the same Wi-Fi, or that opens the invite link in its browser (needs HTTPS video) | **LiveKit Cloud Build plan** — free, no card, hard cap (fails instead of billing); the owner creates the account and puts the key and secret in Vercel and `backend/.env` (never in chat or the repository). Until then: the local LiveKit server on the Mac (decision 7) |
+| 11 | Install `apk/Meetly-0.2.0-debug.apk` on an Android phone and try register, sign in, profile | Closes the open check of task 2.3 |
 | 5 | Test phones available | Needed by Phase 4 |
 | 8 | Repository licence | Owner's choice (none yet = all rights reserved) |
-| 9 | Laptop support (owner asked on 2026-12-04 for Windows and Mac laptops too) | A browser web app for laptops on the same backend and LiveKit; see [Roadmap](ROADMAP.md) |
 
-Answered: 1 Phase 0 approved · 2 meeting ID 10 digits · 3 `io.github.ezraanugrah.meetly` · 4 language follows the phone · 6 Phase 1 installs approved · 7 local LiveKit first, then Cloud Build (free).
+Answered: 9 laptops use a web app; the owner opens Meetly on the Mac first and joins from the phone through a shared link, so the web app comes right after Phase 3 (2026-12-04) · 1 Phase 0 approved · 2 meeting ID 10 digits · 3 `io.github.ezraanugrah.meetly` · 4 language follows the phone · 6 Phase 1 installs approved · 7 local LiveKit first, then Cloud Build (free).
 
 ## Pinned versions
 
@@ -112,6 +128,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 | Date | What | Where | Result |
 |---|---|---|---|
+| 2026-12-04 | GitHub Actions: Android and Backend on `01b6456` (task 2.2; runs 47290977875, 47290977817), Android on `f3e2926` (task 2.3; run 47293501463) | GitHub-hosted `ubuntu-latest` | ✅ All passed |
 | 2026-12-04 | `LiveApiSmokeTest`: the app's repositories, interceptor and token authenticator against the real backend (`npm run dev`, local PostgreSQL 18): register → rejected access token refreshed → profile → rename → wrong current password (no refresh) → change password → sign out → old password refused → sign in → wrong password on delete → delete → sign in refused | Owner's Intel Mac, `http://localhost:3000/v1/` (the throwaway account `smoke-…@example.test` deletes itself) | ✅ 1 test, 0 failures. Live Vercel API checked without creating accounts: `/readyz` 200 `database: ok`; a request body with an unknown field answers 400 (the strict-body change is deployed); unknown login 401 `INVALID_CREDENTIALS` |
 | 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test :app:exportDebugApk` with the Phase 2 screens | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass (warnings only: OkHttp 5 available, kept on 4.12 on purpose; 2 old unused catalog strings); 86 tests, 0 failures, 1 skipped (the opt-in live test). APK `apk/Meetly-0.2.0-debug.apk` (18.7 MB). Screenshots of Welcome, Sign in (with error), Register (with field errors), Home, Profile in English/light and Indonesian/dark checked by eye |
 | 2026-12-04 | `./gradlew assembleDebug lint testDebugUnitTest :core:model:test :core:domain:test` with the new data layer | Owner's Intel Mac, JDK 21.0.13 | ✅ Build and lint pass; 57 Android tests, 0 failures (network 7, data 8, datastore 5, domain 3, model 6, design system 14, app 7, onboarding 2, auth 2, home 3) |
