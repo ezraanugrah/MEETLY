@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Document status | Phase 0 approved 2026-12-04; Phase 6 (laptops) added on the owner's request, waiting for confirmation |
+| Document status | Phases 0 and 1 approved 2026-12-04; Phase 2 in progress; Phase 6 (laptops) added on the owner's request |
 | Last updated | 2026-12-04 |
 | Related | [PRD](PRD.md) · [SRS](SRS.md) · [Test Plan](TEST_PLAN.md) · [Progress](PROGRESS.md) |
 
@@ -53,7 +53,7 @@ Rough estimates for one developer working with AI assistance, about 20 hours per
 Deliverables: the 13 planning documents, environment check, verified dependency versions, LiveKit Cloud vs self-hosted evaluation.
 **Exit:** owner approves the documents and answers the open questions in [PRD §10](PRD.md#10-open-questions-for-the-owner).
 
-### Phase 1 — Foundations *(in progress)*
+### Phase 1 — Foundations *(approved 2026-12-04)*
 
 | # | Task |
 |---|---|
@@ -71,7 +71,7 @@ Deliverables: the 13 planning documents, environment check, verified dependency 
 - `npm run typecheck && npm test` passes; `GET /healthz` returns 200; migrations apply to a fresh local database.
 - The exact versions used are recorded in Progress; no secret is present in the repository.
 
-### Phase 2 — Accounts and sessions
+### Phase 2 — Accounts and sessions *(in progress)*
 
 | # | Task |
 |---|---|

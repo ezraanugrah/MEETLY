@@ -4,9 +4,9 @@ Updated after every completed task. Newest entries first in the log.
 
 | | |
 |---|---|
-| Current phase | **Phase 1 — Foundations: in progress** (Phase 0 approved by the owner on 2026-12-04) |
-| Next phase | Phase 2 — Accounts (starts only after the owner approves Phase 1) |
-| App code | Backend skeleton (health endpoints, `users` table). Android skeleton, design system and 🎭 mock Login/Home screens. **No meeting, sign-in or video function works yet** |
+| Current phase | **Phase 2 — Accounts and sessions: in progress** (Phase 1 approved by the owner on 2026-12-04) |
+| Next phase | Phase 3 — Meetings API and LiveKit |
+| App code | Backend skeleton (health endpoints, landing page, `users` table) on Vercel. Android skeleton, design system, EN/ID language button and 🎭 mock Login/Home screens. **No meeting, sign-in or video function works yet** |
 | Last updated | 2026-12-04 |
 
 ## Status legend
@@ -19,9 +19,25 @@ Updated after every completed task. Newest entries first in the log.
 | 🔧 Implemented | Connected to the real backend/LiveKit; automated tests pass |
 | ✅ Verified | Acceptance criteria checked on real devices with the real backend and LiveKit; evidence recorded below |
 
-## Phase 1 — Foundations
+## Phase 2 — Accounts and sessions
 
-Acceptance criteria: [Roadmap, Phase 1](ROADMAP.md#phase-1--foundations).
+Acceptance criteria: [Roadmap, Phase 2](ROADMAP.md#phase-2--accounts-and-sessions). Each task below is done only when its own criteria are met.
+
+| Task | Status | Date | Done when |
+|---|---|---|---|
+| 2.1 Auth API | 🟡 In progress | 2026-12-04 | `/v1/auth/*` (register, login, google, guest, refresh, logout, logout-all, password change) and `GET/PATCH/DELETE /v1/me` behave as in [API §3–4](API_SPECIFICATION.md#3-auth-endpoints); tests cover FR-AUTH-01…06 (API side) and FR-ACC-01; a reused refresh token revokes its whole family (test); the limits in [API §10](API_SPECIFICATION.md#10-rate-limits-initial-values-tuned-after-testing) answer `429 RATE_LIMITED` with `Retry-After` (test); no password or token appears in logs (test); the migration applies to a fresh database and to Neon; the live Vercel API answers register/login/refresh/me |
+| 2.2 Android session and data layer | ⬜ Not started | | Tokens stored encrypted (Tink AEAD in DataStore); an interceptor adds the access token; a `401` triggers one shared refresh and a retry; a failed refresh signs the user out; problem-details `code`s map to typed errors; unit tests against a mock web server |
+| 2.3 Android screens wired to the API | ⬜ Not started | | Register, Login (email) and Home with the signed-in user's name work against the live API; reopening the app stays signed in (FR-AUTH-04); Profile with sign out, sign out of all devices, change password and delete account; every text in English and Indonesian with the language button; the 🎭 labels are removed from screens that become real; Robolectric tests; APK copied to `apk/` |
+| 2.4 Google sign-in | ⬜ Waiting for the owner | | The owner creates a free OAuth client in Google Cloud Console (Android + Web client ids); `GOOGLE_CLIENT_IDS` set on Vercel; Credential Manager wired in the app; tested on a physical phone. Until then the API answers `503 NOT_CONFIGURED` and the app's Google button says "coming soon" |
+
+Moved or deferred, with reasons:
+- **Guest entry in the app** moves to Phase 3: a guest only exists to join a meeting, which needs the meetings API. The guest API (`POST /v1/auth/guest`) is built now in 2.1.
+- **Password reset** (FR-AUTH-07, *Should*) needs an email provider; the owner will be asked before one is chosen.
+- **Progressive delay after 5 failed logins** ([Security §3](SECURITY.md#3-authentication-and-sessions)) moves to Phase 8 hardening; the per-email and per-IP limits apply from 2.1.
+
+## Phase 1 — Foundations *(approved 2026-12-04)*
+
+Acceptance criteria: [Roadmap, Phase 1](ROADMAP.md#phase-1--foundations). The owner approved Phase 1 on 2026-12-04 ("lanjut sampai app nya selesai") and asked to continue phase by phase. Still open from its criteria: installing the APK on a physical phone (owner) and on an emulator (needs a 4 KB-page image, owner's OK).
 
 | Task | Status | Date | Notes |
 |---|---|---|---|
@@ -106,6 +122,7 @@ Verification evidence (date, devices, app build, backend commit, result, screens
 
 ## Change log
 
+- **2026-12-04** — Owner approved Phase 1 and asked to keep going until the app is finished; Phase 2 (accounts and sessions) started with the task criteria above.
 - **2026-12-04** — Owner asked for both languages everywhere with a language button (translate icon + `EN`/`ID`): `LanguageToggle` added to the design system and to Onboarding, Login and Home; the same button on the web landing page. Android: 34 tests; backend: 76 tests.
 - **2026-12-04** — Owner deleted the Vercel project and asked for a new one: project `meetly` recreated with the same settings (Root Directory `backend`, preset Fastify, Node 26.x), connected to the GitHub repository, Neon `meetly-db` reconnected (data kept).
 - **2026-12-04** — Backend: landing page at `/` (owner asked; the repository's website link points to the Vercel address) instead of a 404: English/Indonesian, live database status, links to the checks and GitHub. 76 backend tests.

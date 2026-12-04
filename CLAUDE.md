@@ -8,7 +8,8 @@ Meetly (*Meet Without Limits*) is an Android-first video conferencing app (Windo
 
 ## Current state
 
-- **Phase 0 approved (2026-12-04). Phase 1 (foundations) is in progress.** Do not start Phase 2 until the owner approves Phase 1 in chat.
+- **Phases 0 and 1 approved (2026-12-04). Phase 2 (accounts and sessions) is in progress.** The owner asked to continue phase by phase until the app is finished ("lanjut sampai app nya selesai"): no approval wait between phases, but every task still needs its criteria, tests, docs and a push. Stop and ask for anything that needs the owner: accounts, paid services, devices, the Google OAuth client.
+- Every screen and string is bilingual (English and Indonesian) with the language button (`LanguageToggle`) in the header — the owner's request.
 - The plan, versions and decisions are in `docs/`. The roadmap with acceptance criteria per phase is `docs/ROADMAP.md`; status is in `docs/PROGRESS.md`.
 - Built APKs go to `apk/` at the repository root (gitignored) via `./gradlew :app:exportDebugApk` — the owner installs them from there.
 
