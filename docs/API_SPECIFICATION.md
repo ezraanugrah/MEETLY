@@ -54,7 +54,7 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 | `RATE_LIMITED` | 429 | Too many requests; `Retry-After` header set, and `retryAfterSeconds` in the body |
 | `LIVEKIT_UNAVAILABLE` | 503 | Media server unreachable |
 | `SERVICE_UNAVAILABLE` | 503 | Temporary failure, e.g. no free meeting ID after 5 tries; retry after `Retry-After` |
-| `NOT_READY` | 503 | `/readyz`: a dependency (database, later LiveKit) is not reachable; `checks` lists each one |
+| `NOT_READY` | 503 | `/readyz`: a dependency (database, or LiveKit when configured) is not reachable; `checks` lists each one |
 | `NOT_CONFIGURED` | 503 | The server's environment is invalid (e.g. `DATABASE_URL` missing on Vercel); details only in server logs |
 | `INTERNAL` | 500 | Unexpected error (details only in server logs) |
 
@@ -267,6 +267,8 @@ Waiting-room endpoints (implemented in task 3.2):
 
 All grants are set explicitly because LiveKit grants permissions that a token leaves out. Clients never receive `roomAdmin`; host actions always go through this API, which calls the LiveKit server API with the API secret.
 
+*Implementation (task 3.3, [ADR 028](adr/028-livekit-gateway-and-tokens.md)):* the token also sets `canSubscribeMetrics`, `roomCreate`, `roomList`, `roomRecord`, `ingressAdmin`, `recorder` and `agent` to `false`. `livekit.expiresAt` in join responses is the token's own `exp`. A server without LiveKit settings answers `503 LIVEKIT_UNAVAILABLE` wherever credentials would be returned.
+
 ### Data topics on the LiveKit connection
 
 | Topic | Direction | Payload |
@@ -296,7 +298,7 @@ Removal and meeting end are signalled by LiveKit's own disconnect reasons (parti
 | Method & path | Auth | Response |
 |---|---|---|
 | `GET /healthz` | public | `200 { "status": "ok" }` — process is alive |
-| `GET /readyz` | public | `200` when PostgreSQL and the LiveKit API answer; `503` otherwise |
+| `GET /readyz` | public | `200` when PostgreSQL and the LiveKit API answer; `503` otherwise. A server without LiveKit settings checks PostgreSQL only (joins answer `503 LIVEKIT_UNAVAILABLE` there) |
 | `GET /` | public | Browsers (`Accept: text/html`): landing page in English or Indonesian (`Accept-Language`, or `?lang=en\|id`) with the live database status and links to the checks and the source code. Other clients: `200 { "name": "Meetly API", "status": "ok", "checks": {…}, "links": {…} }` |
 
 ## 10. Rate limits (initial values, tuned after testing)

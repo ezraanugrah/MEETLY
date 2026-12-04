@@ -7,6 +7,7 @@ const JWT_PRIVATE_KEY = generateKeyPairSync('ed25519')
   .privateKey.export({ type: 'pkcs8', format: 'pem' })
   .toString()
   .trim();
+const LONG_SECRET = 'a-livekit-api-secret-of-at-least-32-chars';
 /** The variables without a default. */
 const REQUIRED = { DATABASE_URL, JWT_PRIVATE_KEY };
 const DEFAULT_JWT = {
@@ -36,6 +37,7 @@ describe('parseEnv', () => {
       jwt: DEFAULT_JWT,
       googleClientIds: [],
       trustProxy: false,
+      liveKit: null,
     });
   });
 
@@ -52,6 +54,10 @@ describe('parseEnv', () => {
         JWT_AUDIENCE: 'meetly-android',
         GOOGLE_CLIENT_IDS: ' web.apps.googleusercontent.com , android.apps.googleusercontent.com ,',
         TRUST_PROXY: 'true',
+        LIVEKIT_URL: 'wss://meetly.livekit.cloud',
+        LIVEKIT_API_URL: 'https://api.meetly.livekit.cloud',
+        LIVEKIT_API_KEY: 'APIabc123',
+        LIVEKIT_API_SECRET: LONG_SECRET,
       }),
     ).toEqual({
       nodeEnv: 'production',
@@ -66,6 +72,12 @@ describe('parseEnv', () => {
       },
       googleClientIds: ['web.apps.googleusercontent.com', 'android.apps.googleusercontent.com'],
       trustProxy: true,
+      liveKit: {
+        url: 'wss://meetly.livekit.cloud',
+        apiUrl: 'https://api.meetly.livekit.cloud',
+        apiKey: 'APIabc123',
+        apiSecret: LONG_SECRET,
+      },
     });
   });
 
@@ -166,5 +178,76 @@ describe('parseEnv', () => {
     expect(expectConfigError({ JWT_PRIVATE_KEY, DATABASE_URL: secret }).message).not.toContain(
       'placeholder-pass',
     );
+  });
+
+  describe('LiveKit', () => {
+    it('derives the API URL from the client URL', () => {
+      const local = parseEnv({
+        ...REQUIRED,
+        LIVEKIT_URL: 'ws://192.168.1.20:7880',
+        LIVEKIT_API_KEY: 'devkey',
+        LIVEKIT_API_SECRET: 'secret',
+      });
+      expect(local.liveKit).toEqual({
+        url: 'ws://192.168.1.20:7880',
+        apiUrl: 'http://192.168.1.20:7880',
+        apiKey: 'devkey',
+        apiSecret: 'secret',
+      });
+      const cloud = parseEnv({
+        ...REQUIRED,
+        LIVEKIT_URL: 'wss://meetly.livekit.cloud',
+        LIVEKIT_API_KEY: 'APIabc123',
+        LIVEKIT_API_SECRET: LONG_SECRET,
+      });
+      expect(cloud.liveKit?.apiUrl).toBe('https://meetly.livekit.cloud');
+    });
+
+    it('is all or nothing', () => {
+      const error = expectConfigError({ ...REQUIRED, LIVEKIT_URL: 'wss://x.livekit.cloud' });
+      expect(error.issues.map((issue) => issue.split(':')[0])).toEqual([
+        'LIVEKIT_API_KEY',
+        'LIVEKIT_API_SECRET',
+      ]);
+      const apiOnly = expectConfigError({ ...REQUIRED, LIVEKIT_API_URL: 'http://localhost:7880' });
+      expect(apiOnly.issues.map((issue) => issue.split(':')[0])).toEqual([
+        'LIVEKIT_URL',
+        'LIVEKIT_API_KEY',
+        'LIVEKIT_API_SECRET',
+      ]);
+      expect(parseEnv({ ...REQUIRED, LIVEKIT_URL: '', LIVEKIT_API_KEY: '' }).liveKit).toBeNull();
+    });
+
+    it('refuses wrong URL schemes', () => {
+      const error = expectConfigError({
+        ...REQUIRED,
+        LIVEKIT_URL: 'https://x.livekit.cloud',
+        LIVEKIT_API_URL: 'wss://x.livekit.cloud',
+        LIVEKIT_API_KEY: 'k',
+        LIVEKIT_API_SECRET: 's',
+      });
+      expect(error.issues).toEqual([
+        'LIVEKIT_URL: must be a ws:// or wss:// URL',
+        'LIVEKIT_API_URL: must be an http:// or https:// URL',
+      ]);
+    });
+
+    it('requires a long secret in production, and never echoes it', () => {
+      const env = {
+        ...REQUIRED,
+        NODE_ENV: 'production',
+        LIVEKIT_URL: 'wss://x.livekit.cloud',
+        LIVEKIT_API_KEY: 'APIabc123',
+        LIVEKIT_API_SECRET: 'short-secret-value',
+      };
+      const error = expectConfigError(env);
+      expect(error.issues).toEqual([
+        'LIVEKIT_API_SECRET: must be at least 32 characters in production',
+      ]);
+      expect(error.message).not.toContain('short-secret-value');
+      expect(parseEnv({ ...env, LIVEKIT_API_SECRET: LONG_SECRET }).liveKit?.apiSecret).toBe(
+        LONG_SECRET,
+      );
+    });
   });
 });

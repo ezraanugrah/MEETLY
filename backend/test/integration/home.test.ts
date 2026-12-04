@@ -65,7 +65,7 @@ describe('GET / with the test database', () => {
     expect(response.json()).toEqual({
       name: 'Meetly API',
       status: 'ok',
-      checks: { database: 'ok' },
+      checks: { database: 'ok', livekit: 'not_configured' },
       links: {
         healthz: '/healthz',
         readyz: '/readyz',

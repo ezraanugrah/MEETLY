@@ -19,7 +19,7 @@ const homeQuerySchema = z.object({
 /**
  * `GET /`: a landing page for people who open the server's address in a browser (the
  * repository's website link points here). API clients get a short JSON description instead.
- * Public. Shows the live database status from the readiness checks.
+ * Public. Shows the live database and LiveKit status from the readiness checks.
  */
 export const homeRoutes: FastifyPluginAsyncZod<HomeRoutesOptions> = async (app, options) => {
   const { healthService } = options;
@@ -27,13 +27,15 @@ export const homeRoutes: FastifyPluginAsyncZod<HomeRoutesOptions> = async (app, 
   app.get('/', { schema: { querystring: homeQuerySchema } }, async (request, reply) => {
     const { checks } = await healthService.readiness(request.log);
     const database = checks.database ?? 'error';
+    // No `livekit` check means LiveKit is not configured on this server.
+    const livekit = checks.livekit ?? 'not_configured';
     reply.header('cache-control', 'no-store').header('vary', 'Accept, Accept-Language');
 
     if (!(request.headers.accept ?? '').includes('text/html')) {
       return {
         name: 'Meetly API',
         status: 'ok',
-        checks: { database },
+        checks: { database, livekit },
         links: { healthz: '/healthz', readyz: '/readyz', source: SOURCE_URL },
       };
     }
@@ -45,6 +47,6 @@ export const homeRoutes: FastifyPluginAsyncZod<HomeRoutesOptions> = async (app, 
       .header('content-security-policy', HOME_CSP)
       .header('x-content-type-options', 'nosniff')
       .header('referrer-policy', 'no-referrer')
-      .send(renderHomePage({ lang, database }));
+      .send(renderHomePage({ lang, database, livekit }));
   });
 };

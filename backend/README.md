@@ -21,6 +21,24 @@ npm run dev               # http://localhost:3000/healthz
 
 `.env` is loaded with Node's built-in `--env-file-if-exists=.env` (no dotenv). Variables already set in the shell win over `.env`. The server validates the environment at start-up and exits with a list of invalid variables; every variable is documented in [`.env.example`](.env.example).
 
+### LiveKit on the Mac (audio and video)
+
+Without LiveKit settings the API still runs accounts and meetings; joining answers `503 LIVEKIT_UNAVAILABLE`. For calls, run a local LiveKit server (1.13.11, built from LiveKit's source because there is no macOS release binary; [ADR 028](../docs/adr/028-livekit-gateway-and-tokens.md)):
+
+```sh
+livekit-server --dev --bind 127.0.0.1     # ws://localhost:7880, key devkey / secret secret
+```
+
+Then add to `.env` (LiveKit's public development key, never for production):
+
+```sh
+LIVEKIT_URL=ws://localhost:7880
+LIVEKIT_API_KEY=devkey
+LIVEKIT_API_SECRET=secret
+```
+
+Restart `npm run dev`; `GET /readyz` now lists `"livekit":"ok"`. `npm run smoke:livekit` checks the whole join path against the running API and LiveKit.
+
 `HOST=0.0.0.0` (default) makes the API reachable from the Android emulator (`http://10.0.2.2:3000`) and from phones on the same Wi-Fi (`http://<Mac LAN IP>:3000`).
 
 ## Commands
@@ -39,6 +57,7 @@ npm run dev               # http://localhost:3000/healthz
 | `npm run db:migrate` | `prisma migrate dev` against `DATABASE_URL` (development only) |
 | `npm run db:deploy` | `prisma migrate deploy` (applies committed migrations; CI/production) |
 | `npm run keys:jwt` | Print a new Ed25519 `JWT_PRIVATE_KEY=…` line (one per environment; never commit it) |
+| `npm run smoke:livekit` | End-to-end join check against a running API (`MEETLY_API_URL`, default `http://localhost:3000/v1`) and the LiveKit server in `.env`: throwaway account, host and guest tokens connect to LiveKit, rights read back from LiveKit, tampered token refused, account deleted |
 
 ## Endpoints
 
@@ -56,7 +75,7 @@ Phase 2 adds accounts and sessions under `/v1` ([API §3–4](../docs/API_SPECIF
 | `POST /v1/auth/password/change` | user | Change the password; ends the other sessions |
 | `GET` / `PATCH` / `DELETE /v1/me` | user | Read, edit (display name, avatar URL) or delete the account |
 
-Phase 3 adds meetings and joining ([API §5–7](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); host controls, LiveKit and webhooks follow in tasks 3.3–3.5:
+Phase 3 adds meetings, joining and LiveKit tokens ([API §5–8](../docs/API_SPECIFICATION.md#5-meeting-endpoints)); host controls and webhooks follow in tasks 3.4–3.5:
 
 | Route | Auth | What it does |
 |---|---|---|
@@ -72,15 +91,15 @@ Phase 3 adds meetings and joining ([API §5–7](../docs/API_SPECIFICATION.md#5-
 | `GET /v1/meetings/{id}/join-requests` | host, co-host | People waiting |
 | `POST /v1/meetings/{id}/join-requests/{requestId}/admit` · `/deny` · `…/admit-all` | host, co-host | Waiting-room decisions (audited) |
 
-Until LiveKit is configured (task 3.3), everything that would hand out LiveKit credentials answers `503 LIVEKIT_UNAVAILABLE`; the waiting room works without it.
+LiveKit credentials (task 3.3): a token for identity `m_<memberId>` with explicit grants and a 10-minute lifetime ([API §8](../docs/API_SPECIFICATION.md#8-livekit-integration-contract)). On a server without LiveKit settings (Vercel today), everything that would hand out credentials answers `503 LIVEKIT_UNAVAILABLE`; the waiting room works without it.
 
 Rate limits (API §10) answer `429 RATE_LIMITED` with `Retry-After`. Health and the landing page:
 
 | Route | Response |
 |---|---|
 | `GET /healthz` | `200 {"status":"ok"}` — process is alive |
-| `GET /readyz` | `200 {"status":"ready","checks":{"database":"ok"}}`, or `503` problem+json with `code: "NOT_READY"` and `checks` |
-| `GET /` | Landing page for browsers (English/Indonesian, live database status, links); JSON for other clients. Self-contained HTML (no scripts or external files) with a strict `Content-Security-Policy` |
+| `GET /readyz` | `200 {"status":"ready","checks":{"database":"ok","livekit":"ok"}}` (`livekit` only when LiveKit is configured), or `503` problem+json with `code: "NOT_READY"` and `checks` |
+| `GET /` | Landing page for browsers (English/Indonesian, live database and LiveKit status, links); JSON for other clients. Self-contained HTML (no scripts or external files) with a strict `Content-Security-Policy` |
 
 Every response carries `X-Request-Id` (a well-formed incoming value is reused, otherwise a UUID is generated). Errors are RFC 9457 `application/problem+json` with `type`, `title`, `status`, `code`, `detail`, `requestId` (and `errors[]` for `VALIDATION_FAILED`). Unexpected errors return a generic `500 INTERNAL`; details only go to the logs.
 
@@ -102,17 +121,20 @@ src/
 ├─ modules/me/            /v1/me: routes · service
 ├─ modules/meetings/      /v1/meetings: meetings, joining and the waiting room (routes · schemas · services ·
 │                         repositories · meeting-code ID generator · lobby notices)
-├─ modules/livekit/       LiveKitGateway interface (the only door to LiveKit; real SDK in task 3.3)
+├─ modules/livekit/       LiveKitGateway interface and its SDK implementation (the only code that
+│                         imports livekit-server-sdk: rooms, participants, tokens, data, ping)
 ├─ modules/rate-limit/    PostgreSQL fixed-window limiter (service · repository)
 └─ generated/prisma/      Prisma client (generated, gitignored)
 scripts/generate-jwt-key.mjs  prints a new JWT_PRIVATE_KEY
+scripts/livekit-smoke.ts      end-to-end join check against a real LiveKit server (npm run smoke:livekit)
 prisma/
 ├─ schema.prisma          models (camelCase fields mapped to snake_case columns)
 └─ migrations/            SQL migrations (committed, reviewed)
 test/
 ├─ global-setup.ts        applies migrations to the test database
 ├─ unit/                  env, errors, request id, logger redaction, landing page, passwords, tokens,
-│                         rate limiter, Google verifier, meeting codes and UUIDv7
+│                         rate limiter, Google verifier, meeting codes and UUIDv7, LiveKit tokens
+│                         and server calls (against a local stand-in for LiveKit's API)
 └─ integration/           health, landing page, users table, Vercel handler, every auth/account
                           flow (FR-AUTH-01…06, FR-ACC-01, guests, Google), every meetings and join
                           rule, against PostgreSQL; `test/fakes/livekit.ts` stands in for LiveKit
@@ -134,7 +156,7 @@ The owner connected this repository to a Vercel project, so every push to `main`
 - **TypeScript:** Vercel compiles with its own temporary `tsconfig.json` in `/tmp` that extends ours. `tsconfig.json` therefore sets `typeRoots` explicitly; otherwise `types: ["node"]` is looked up in `/tmp` and the build fails with `TS2688`.
 - **Database:** Neon Postgres, Free plan, region Singapore (`aws-ap-southeast-1`), resource `meetly-db`, added through the Vercel Marketplace on 2026-12-04 (owner approved). The integration manages the environment variables in the Vercel project (production, preview and development): the app uses `DATABASE_URL` (pooled); `DATABASE_URL_UNPOOLED` is the direct connection for migrations. A free Neon database sleeps when idle, so the first request after a pause is slower.
 - **Migrations** (after adding one under `prisma/migrations/`): pull the variables into a file outside the repository (`vercel env pull <file> --environment=production`), then run `DATABASE_URL=<value of DATABASE_URL_UNPOOLED> npm run db:deploy`, and delete the file.
-- **Secrets:** `JWT_PRIVATE_KEY` is set in the Vercel project for Production and Preview (`npm run -s keys:jwt`, then `vercel env add JWT_PRIVATE_KEY production` with the PEM on stdin; never in the repository). `GOOGLE_CLIENT_IDS` is added once the owner has created the Google OAuth client (task 2.4). The Vercel entrypoint trusts `X-Forwarded-For` for client IPs, because Vercel overwrites that header.
+- **Secrets:** `JWT_PRIVATE_KEY` is set in the Vercel project for Production and Preview (`npm run -s keys:jwt`, then `vercel env add JWT_PRIVATE_KEY production` with the PEM on stdin; never in the repository). `GOOGLE_CLIENT_IDS` is added once the owner has created the Google OAuth client (task 2.4). `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are added once the owner has created a LiveKit Cloud project; until then joins on Vercel answer `503 LIVEKIT_UNAVAILABLE` and `/readyz` leaves LiveKit out. The Vercel entrypoint trusts `X-Forwarded-For` for client IPs, because Vercel overwrites that header.
 - **Invalid environment:** if `DATABASE_URL` or `JWT_PRIVATE_KEY` is missing or invalid, every request returns `503` problem+json with `code: "NOT_CONFIGURED"`, and the function log names the variable. Vercel sets `NODE_ENV=production`. Changes to environment variables need a new deployment.
 - **Log warning:** `pg` prints a "SECURITY WARNING" about `sslmode=require` at start-up. It means `require` is treated as the stricter `verify-full` (certificate checked), which is what we want; nothing to fix.
 - **Check a build locally** with the same CLI version Vercel uses (shown at the top of its build log), from a copy of the repository so `.vercel/` and `.env.local` stay out of this checkout: `vercel link`, `vercel pull --environment=production`, `vercel build --prod`.
@@ -162,5 +184,6 @@ The owner connected this repository to a Vercel project, so every push to `main`
 ## Dependency notes
 
 - Exact versions only (no `^`/`~`); `package-lock.json` is committed.
+- `livekit-server-sdk` 2.20.1: only `src/modules/livekit/livekit.sdk-gateway.ts` imports it. For `*.livekit.cloud` hosts the SDK retries other regions (at most 3 attempts of 5 s each).
 - `overrides.effect = 3.22.6`: `@prisma/config` 7.10.1 pins `effect@3.20.0`, which has a high-severity advisory (GHSA-7589-6fvf-x4pw, fixed after 3.22.0). Remove the override when a Prisma 7.x release ships a fixed version.
 - `allowScripts` (npm 11 blocks dependency install scripts by default): only `@prisma/engines@7.10.1` may run its postinstall (downloads the Prisma schema engine used by `migrate`). `prisma` (Node version check), `esbuild` and `fsevents` (prebuilt binaries already installed) are denied. Re-review with `npm install-scripts ls` after upgrades.

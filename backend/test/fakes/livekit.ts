@@ -43,6 +43,10 @@ export class FakeLiveKit implements LiveKitGateway {
     this.messages.push({ roomName, topic, payload, to });
   }
 
+  async ping(): Promise<void> {
+    this.failIfDown();
+  }
+
   tokensFor(identity: string): TokenRequest[] {
     return this.tokens.filter((token) => token.identity === identity);
   }

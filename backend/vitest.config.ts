@@ -26,6 +26,11 @@ export default defineConfig({
       JWT_PRIVATE_KEY: testJwtKey,
       GOOGLE_CLIENT_IDS: '',
       TRUST_PROXY: 'false',
+      // Tests never talk to a real LiveKit server, even if backend/.env points to one.
+      LIVEKIT_URL: '',
+      LIVEKIT_API_URL: '',
+      LIVEKIT_API_KEY: '',
+      LIVEKIT_API_SECRET: '',
     },
   },
 });

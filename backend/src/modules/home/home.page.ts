@@ -17,6 +17,8 @@ interface Strings {
   database: string;
   connected: string;
   unreachable: string;
+  video: string;
+  notSetUp: string;
   apps: string;
   android: string;
   androidState: string;
@@ -42,6 +44,8 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     database: 'Database',
     connected: 'Connected',
     unreachable: 'Not reachable',
+    video: 'Video server (LiveKit)',
+    notSetUp: 'Not set up yet',
     apps: 'The app',
     android: 'Android',
     androidState: 'In development: accounts work, video meetings are coming',
@@ -64,6 +68,8 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     database: 'Database',
     connected: 'Terhubung',
     unreachable: 'Tidak terjangkau',
+    video: 'Server video (LiveKit)',
+    notSetUp: 'Belum disiapkan',
     apps: 'Aplikasi',
     android: 'Android',
     androidState: 'Sedang dikembangkan: akun sudah jalan, video meeting menyusul',
@@ -120,16 +126,26 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);ma
 footer{margin-top:24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:14px}
 `;
 
+/** LiveKit is optional: a server without it still runs accounts and meetings. */
+export type VideoStatus = CheckStatus | 'not_configured';
+
 export interface HomePageInput {
   lang: HomeLanguage;
   database: CheckStatus;
+  livekit: VideoStatus;
 }
 
 /** Renders the landing page. Every value in it is fixed text: nothing comes from the request. */
-export function renderHomePage({ lang, database }: HomePageInput): string {
+export function renderHomePage({ lang, database, livekit }: HomePageInput): string {
   const t = STRINGS[lang];
   const other: HomeLanguage = lang === 'en' ? 'id' : 'en';
   const databaseOk = database === 'ok';
+  const video =
+    livekit === 'ok'
+      ? `<dd class="ok">${t.connected}</dd>`
+      : livekit === 'error'
+        ? `<dd class="bad">${t.unreachable}</dd>`
+        : `<dd>${t.notSetUp}</dd>`;
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -153,6 +169,7 @@ export function renderHomePage({ lang, database }: HomePageInput): string {
 <dl>
 <dt>${t.api}</dt><dd class="ok">${t.running}</dd>
 <dt>${t.database}</dt><dd class="${databaseOk ? 'ok' : 'bad'}">${databaseOk ? t.connected : t.unreachable}</dd>
+<dt>${t.video}</dt>${video}
 </dl>
 </section>
 <section aria-labelledby="apps">

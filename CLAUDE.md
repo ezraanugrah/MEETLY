@@ -37,7 +37,7 @@ Code written → tests pass locally and in CI → acceptance criteria checked (w
 - macOS 26.6.2 on an **Intel** Core i5 (x86_64), 16 GB RAM. Android Studio is phasing out Intel Macs; the emulator is slow with live video — prefer physical phones for media tests.
 - System default JDK is **13** (`JAVA_HOME`) — too old for AGP. Run Gradle with `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` (Temurin 21 is installed). Do not change `JAVA_HOME` globally without asking.
 - Android SDK: `~/Library/Android/sdk` (platforms 34, 36, 37.2). AVD `Pixel_8` (API 37, x86_64) — cold boot is very slow on this Mac.
-- Homebrew is Tier 3 here (builds from source): use official vendor builds. Node 26.14.0 + npm 11.21 in `~/.local/bin` (first on `PATH`). PostgreSQL 18.7 via Postgres.app (start it after a reboot); databases `meetly_dev` and `meetly_test`. `lk` CLI in `~/.local/bin`. No LiveKit server binary for macOS (Phase 3: build from source or LiveKit Cloud Build). No Docker; CI uses a PostgreSQL service.
+- Homebrew is Tier 3 here (builds from source): use official vendor builds. Node 26.14.0 + npm 11.21 in `~/.local/bin` (first on `PATH`). PostgreSQL 18.7 via Postgres.app (start it after a reboot); databases `meetly_dev` and `meetly_test`. `lk` CLI and `livekit-server` 1.13.11 (built from source; no macOS release binary) in `~/.local/bin`: run `livekit-server --dev --bind 127.0.0.1` and put LiveKit's dev key in `backend/.env` (see `backend/README.md`). No Docker; CI uses a PostgreSQL service.
 - The emulator reaches the local API at `http://10.0.2.2:3000`; phones on the same Wi-Fi use the Mac's LAN IP.
 
 ## Architecture rules

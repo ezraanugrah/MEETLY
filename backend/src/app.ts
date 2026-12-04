@@ -21,6 +21,7 @@ import {
   createUnconfiguredLiveKitGateway,
   type LiveKitGateway,
 } from './modules/livekit/livekit.gateway.js';
+import { createLiveKitGateway } from './modules/livekit/livekit.sdk-gateway.js';
 import { meRoutes } from './modules/me/me.routes.js';
 import { createMeService } from './modules/me/me.service.js';
 import { joinRoutes } from './modules/meetings/join.routes.js';
@@ -48,8 +49,9 @@ export interface AppDeps {
   /** Tests: rate-limiter clock and housekeeping. */
   rateLimiter?: RateLimiterOptions;
   /**
-   * LiveKit (Phase 3). Tests pass a fake. Default until task 3.3: a gateway that answers
-   * `503 LIVEKIT_UNAVAILABLE`, so no call pretends to start.
+   * LiveKit (Phase 3). Tests pass a fake. Default: the real server from `config.liveKit`, or,
+   * when LiveKit is not configured, a gateway that answers `503 LIVEKIT_UNAVAILABLE`, so no call
+   * pretends to start.
    */
   liveKit?: LiveKitGateway;
   /** Tests: where log lines go (default: stdout). */
@@ -87,10 +89,17 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
   app.register(requestIdPlugin);
   app.register(errorHandlerPlugin);
 
+  // LiveKit (ADR 028): only the gateway touches the SDK.
+  const liveKitConfigured = deps.liveKit !== undefined || config.liveKit !== null;
+  const liveKit =
+    deps.liveKit ??
+    (config.liveKit ? createLiveKitGateway(config.liveKit) : createUnconfiguredLiveKitGateway());
+
   const healthRepository = createHealthRepository(deps.prisma);
   const healthService = createHealthService({
     database: () => healthRepository.pingDatabase(),
-    // Phase 3: livekit: () => liveKitGateway.ping(),
+    // A server without LiveKit is still ready for accounts and meetings; joins answer 503.
+    ...(liveKitConfigured ? { livekit: () => liveKit.ping() } : {}),
   });
   app.register(healthRoutes, { healthService });
   app.register(homeRoutes, { healthService });
@@ -109,7 +118,6 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
   // Meetings, joining and the waiting room (Phase 3).
   const meetings = createMeetingsRepository(deps.prisma);
   const joinRequests = createJoinRequestsRepository(deps.prisma);
-  const liveKit = deps.liveKit ?? createUnconfiguredLiveKitGateway();
   const notifyLobby = createLobbyNotifier({
     meetings,
     liveKit,

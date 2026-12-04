@@ -38,13 +38,18 @@ export interface LiveKitGateway {
   /** Identities connected to the room now; empty when the room does not exist. */
   listParticipants(roomName: string): Promise<string[]>;
   createToken(request: TokenRequest): Promise<LiveKitCredentials>;
-  /** Sends a reliable data message on `topic` to the given identities in the room. */
+  /**
+   * Sends a reliable data message on `topic` to the given identities in the room.
+   * An empty list sends nothing (LiveKit would read it as "everyone").
+   */
   sendData(
     roomName: string,
     topic: string,
     payload: unknown,
     destinationIdentities: string[],
   ): Promise<void>;
+  /** Resolves when the LiveKit API answers and accepts our key (readiness check). */
+  ping(): Promise<void>;
 }
 
 export function liveKitUnavailable(detail = 'The media server is not reachable.', cause?: unknown) {
@@ -71,5 +76,6 @@ export function createUnconfiguredLiveKitGateway(): LiveKitGateway {
     listParticipants: fail,
     createToken: fail,
     sendData: fail,
+    ping: fail,
   };
 }

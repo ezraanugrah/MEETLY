@@ -19,7 +19,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
     "db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
-    "keys:jwt": "node scripts/generate-jwt-key.mjs"
+    "keys:jwt": "node scripts/generate-jwt-key.mjs",
+    "smoke:livekit": "tsx --env-file-if-exists=.env scripts/livekit-smoke.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -28,6 +29,7 @@
     "fastify-plugin": "6.0.1",
     "fastify-type-provider-zod": "7.0.0",
     "jose": "6.2.19",
+    "livekit-server-sdk": "2.20.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

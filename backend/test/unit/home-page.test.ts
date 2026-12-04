@@ -24,7 +24,7 @@ describe('pickLanguage', () => {
 
 describe('renderHomePage', () => {
   it('renders English with a connected database', () => {
-    const html = renderHomePage({ lang: 'en', database: 'ok' });
+    const html = renderHomePage({ lang: 'en', database: 'ok', livekit: 'not_configured' });
     expect(html).toMatch(/^<!doctype html>/);
     expect(html).toContain('<html lang="en">');
     expect(html).toContain('Server online');
@@ -38,15 +38,27 @@ describe('renderHomePage', () => {
   });
 
   it('renders Indonesian and shows an unreachable database', () => {
-    const html = renderHomePage({ lang: 'id', database: 'error' });
+    const html = renderHomePage({ lang: 'id', database: 'error', livekit: 'not_configured' });
     expect(html).toContain('<html lang="id">');
     expect(html).toContain('Server aktif');
     expect(html).toContain('<dd class="bad">Tidak terjangkau</dd>');
     expect(html).toMatch(/<a class="lang" href="\/\?lang=en"[^>]*>.*<\/svg>ID<\/a>/);
   });
 
+  it('shows the video server as connected, unreachable or not set up', () => {
+    expect(renderHomePage({ lang: 'en', database: 'ok', livekit: 'ok' })).toContain(
+      '<dt>Video server (LiveKit)</dt><dd class="ok">Connected</dd>',
+    );
+    expect(renderHomePage({ lang: 'en', database: 'ok', livekit: 'error' })).toContain(
+      '<dt>Video server (LiveKit)</dt><dd class="bad">Not reachable</dd>',
+    );
+    expect(renderHomePage({ lang: 'id', database: 'ok', livekit: 'not_configured' })).toContain(
+      '<dt>Server video (LiveKit)</dt><dd>Belum disiapkan</dd>',
+    );
+  });
+
   it('loads nothing from other sites (no scripts, fonts or images)', () => {
-    const html = renderHomePage({ lang: 'en', database: 'ok' });
+    const html = renderHomePage({ lang: 'en', database: 'ok', livekit: 'ok' });
     expect(html).not.toMatch(/<script|<link|<img|@import|url\(/i);
   });
 });
