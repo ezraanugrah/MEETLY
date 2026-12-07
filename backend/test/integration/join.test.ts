@@ -16,7 +16,7 @@ import {
 } from '../api.js';
 import { buildApp } from '../app.js';
 import { FakeLiveKit } from '../fakes/livekit.js';
-import { testConfig, testDatabaseUrl } from '../helpers.js';
+import { secondsIntoThisMinute, testConfig, testDatabaseUrl } from '../helpers.js';
 
 interface JoinRequestBody {
   id: string;
@@ -361,7 +361,7 @@ describe('POST /v1/meetings/join — refusals, in the order of API §6', () => {
   });
 
   it('is limited to 30 joins a minute per account or guest', async () => {
-    const fixed = new Date('2026-12-04T09:00:30Z');
+    const fixed = secondsIntoThisMinute(30);
     const limited = buildApp(testConfig(), {
       prisma,
       liveKit,

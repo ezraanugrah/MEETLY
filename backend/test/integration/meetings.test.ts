@@ -24,7 +24,7 @@ import {
   useApp,
 } from '../api.js';
 import { buildApp } from '../app.js';
-import { testConfig, testDatabaseUrl } from '../helpers.js';
+import { secondsIntoThisMinute, testConfig, testDatabaseUrl } from '../helpers.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -562,7 +562,7 @@ describe('POST /v1/meetings/lookup', () => {
   });
 
   it('allows 30 lookups a minute per account or guest, then 429 with Retry-After', async () => {
-    const fixed = new Date('2026-12-04T09:00:10Z');
+    const fixed = secondsIntoThisMinute(10);
     const limited = buildApp(testConfig(), {
       prisma,
       rateLimiter: { now: () => fixed },
