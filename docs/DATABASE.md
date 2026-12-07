@@ -344,13 +344,15 @@ With 9 × 10⁹ possible IDs, guessing a live meeting is impractical when combin
 | Google subject id | `auth_identities` | Sign-in | Until the account is deleted |
 | Password hash | `users` | Sign-in | Until changed or account deleted |
 | Guest display name | `guest_sessions`, `meeting_members` | Show the name in a meeting | Guest session deleted 7 days after expiry; member names follow the meeting |
-| Meeting title, times, options | `meetings` | Meeting management, history | 12 months after the meeting ends, then deleted by a cleanup job |
+| Meeting title, times, options | `meetings` | Meeting management, history | Deleted 12 months after the meeting ends or is cancelled |
 | Membership and attendance | `meeting_members`, `participant_sessions` | Host controls, history | Same as the meeting |
 | Host actions | `audit_events` | Abuse investigation | 90 days |
 | Webhook ids | `livekit_webhook_events` | Idempotency | 7 days |
 | Refresh tokens (hashed) | `refresh_tokens` | Sessions | Deleted 7 days after expiry or revocation |
 | Rate-limit counters (hashed IP, email or user id) | `rate_limit_counters` | Brute-force protection | Deleted after 1 day |
 | Chat messages, audio, video | **Not stored** | — | — |
+
+The cleanup job ([ADR 031](adr/031-cleanup-and-openapi.md)) deletes what is past these periods: every hour on a long-running server, once a day on Vercel.
 
 **Account deletion** (F-18): deletes the `users` row (cascades to identities, sessions, reset tokens), cancels the user's upcoming meetings, sets `host_user_id` to NULL on past meetings, and replaces the user's `display_name` in `meeting_members` with "Deleted user". This supports Indonesia's Personal Data Protection Law (UU No. 27/2022) and Google Play's account-deletion requirement.
 

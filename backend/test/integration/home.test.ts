@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../../src/app.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
+import { buildApp } from '../app.js';
 import { testConfig, testDatabaseUrl, UNREACHABLE_DATABASE_URL } from '../helpers.js';
 
 const BROWSER_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';

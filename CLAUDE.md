@@ -61,7 +61,7 @@ Android (from `android/`, with `export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 | `./gradlew :core:data:testDebugUnitTest --tests '*LiveApiSmokeTest' -Pmeetly.liveApiUrl=http://localhost:3000/v1/` | Account flows through the app's network stack against a running backend (creates and deletes a test account) |
 | `python3 scripts/import_material_symbols.py` | Re-imports the Material Symbols listed in the script |
 
-Backend (from `backend/`): `npm ci`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:migrate` — see `backend/README.md`.
+Backend (from `backend/`): `npm ci`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:migrate`, `npm run openapi` (rewrite `openapi.yaml` after any route change; a test fails otherwise) — see `backend/README.md`.
 
 ## Where things are
 

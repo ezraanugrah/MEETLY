@@ -38,6 +38,7 @@ describe('parseEnv', () => {
       googleClientIds: [],
       trustProxy: false,
       liveKit: null,
+      cronSecret: null,
     });
   });
 
@@ -58,6 +59,7 @@ describe('parseEnv', () => {
         LIVEKIT_API_URL: 'https://api.meetly.livekit.cloud',
         LIVEKIT_API_KEY: 'APIabc123',
         LIVEKIT_API_SECRET: LONG_SECRET,
+        CRON_SECRET: LONG_SECRET,
       }),
     ).toEqual({
       nodeEnv: 'production',
@@ -78,6 +80,7 @@ describe('parseEnv', () => {
         apiKey: 'APIabc123',
         apiSecret: LONG_SECRET,
       },
+      cronSecret: LONG_SECRET,
     });
   });
 
@@ -248,6 +251,33 @@ describe('parseEnv', () => {
       expect(parseEnv({ ...env, LIVEKIT_API_SECRET: LONG_SECRET }).liveKit?.apiSecret).toBe(
         LONG_SECRET,
       );
+    });
+  });
+
+  describe('CRON_SECRET', () => {
+    it('is optional: without it the cleanup endpoint is off', () => {
+      expect(parseEnv(REQUIRED).cronSecret).toBeNull();
+      expect(parseEnv({ ...REQUIRED, CRON_SECRET: '  ' }).cronSecret).toBeNull();
+    });
+
+    it('any value outside production, at least 32 characters in production, never echoed', () => {
+      expect(parseEnv({ ...REQUIRED, CRON_SECRET: 'dev-secret' }).cronSecret).toBe('dev-secret');
+      const error = expectConfigError({
+        ...REQUIRED,
+        NODE_ENV: 'production',
+        CRON_SECRET: 'short-cron-secret',
+      });
+      expect(error.issues).toEqual(['CRON_SECRET: must be at least 32 characters in production']);
+      expect(error.message).not.toContain('short-cron-secret');
+      expect(
+        parseEnv({ ...REQUIRED, NODE_ENV: 'production', CRON_SECRET: LONG_SECRET }).cronSecret,
+      ).toBe(LONG_SECRET);
+    });
+
+    it('refuses spaces', () => {
+      expect(expectConfigError({ ...REQUIRED, CRON_SECRET: 'two words' }).issues).toEqual([
+        'CRON_SECRET: must not contain spaces',
+      ]);
     });
   });
 });

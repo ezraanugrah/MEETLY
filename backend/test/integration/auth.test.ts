@@ -2,10 +2,11 @@ import { generateKeyPairSync, type KeyObject, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { createLocalJWKSet, decodeJwt, exportJWK, SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type App, buildApp } from '../../src/app.js';
+import type { App } from '../../src/app.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
 import { createTokenService, hashRefreshToken } from '../../src/lib/tokens.js';
 import { createGoogleVerifier } from '../../src/modules/auth/google.js';
+import { buildApp } from '../app.js';
 import { testConfig, testDatabaseUrl } from '../helpers.js';
 
 const GOOGLE_CLIENT_ID = 'meetly-test.apps.googleusercontent.com';
@@ -78,7 +79,6 @@ beforeAll(async () => {
   app = buildApp(testConfig(), {
     prisma,
     googleVerifier: createGoogleVerifier([GOOGLE_CLIENT_ID], { keys }),
-    rateLimiter: { cleanupProbability: 0 },
   });
   await app.ready();
 });
@@ -582,7 +582,6 @@ describe('logs', () => {
     const logged = buildApp(testConfig({ logLevel: 'trace' }), {
       prisma,
       logStream,
-      rateLimiter: { cleanupProbability: 0 },
     });
     await logged.ready();
     const send = (url: string, payload: object, token?: string) =>

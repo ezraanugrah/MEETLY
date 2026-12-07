@@ -1,0 +1,3142 @@
+# Meetly API: generated from the route schemas by `npm run openapi` (backend/).
+# Do not edit by hand: a test fails when this file differs from the code.
+openapi: 3.1.0
+info:
+  title: Meetly API
+  version: "1"
+  description: "Accounts, meetings, the waiting room and host controls, and
+    LiveKit access tokens. Media never passes through this API. Rules, error
+    codes and the LiveKit contract: docs/API_SPECIFICATION.md."
+  license:
+    name: See the repository
+    url: https://github.com/ezraanugrah/MEETLY
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from /v1/auth/*. `x-token-types` on each operation
+        says whether user tokens, guest tokens or both are accepted; a guest
+        token where only users may call answers 403.
+    liveKitSignature:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: JWT signed by the LiveKit server with the API secret; its `sha256`
+        claim is the hash of the raw body.
+  schemas:
+    ProblemDetails:
+      type: object
+      description: RFC 9457 problem details with Meetly `code` and `requestId` (API
+        §1). Some codes add members, e.g. `errors` (VALIDATION_FAILED),
+        `retryAfterSeconds` (RATE_LIMITED), `checks` (NOT_READY).
+      required:
+        - type
+        - title
+        - status
+        - code
+        - requestId
+      properties:
+        type:
+          type: string
+          format: uri
+          examples:
+            - https://meetly.app/problems/meeting-full
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          examples:
+            - MEETING_FULL
+        detail:
+          type: string
+        requestId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+      additionalProperties: true
+    FieldError:
+      type: object
+      required:
+        - in
+        - field
+        - message
+      properties:
+        in:
+          type: string
+          examples:
+            - body
+        field:
+          type: string
+          examples:
+            - participants.0.name
+        message:
+          type: string
+      additionalProperties: false
+paths:
+  /healthz:
+    get:
+      tags:
+        - Service
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ok
+                required:
+                  - status
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /readyz:
+    get:
+      tags:
+        - Service
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ready
+                  checks:
+                    type: object
+                    propertyNames:
+                      type: string
+                    additionalProperties:
+                      type: string
+                      enum:
+                        - ok
+                        - error
+                required:
+                  - status
+                  - checks
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /:
+    get:
+      tags:
+        - Service
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - en
+              - id
+          in: query
+          name: lang
+          required: false
+      responses:
+        "200":
+          description: "JSON for API clients; the landing page for browsers (`Accept:
+            text/html`)."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    enum:
+                      - Meetly API
+                  status:
+                    type: string
+                    enum:
+                      - ok
+                  checks:
+                    type: object
+                    properties:
+                      database:
+                        type: string
+                        enum:
+                          - ok
+                          - error
+                      livekit:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - ok
+                              - error
+                          - type: string
+                            enum:
+                              - not_configured
+                    required:
+                      - database
+                      - livekit
+                    additionalProperties: false
+                  links:
+                    type: object
+                    properties:
+                      healthz:
+                        type: string
+                      readyz:
+                        type: string
+                      source:
+                        type: string
+                        format: uri
+                    required:
+                      - healthz
+                      - readyz
+                      - source
+                    additionalProperties: false
+                required:
+                  - name
+                  - status
+                  - checks
+                  - links
+                additionalProperties: false
+            text/html:
+              schema:
+                type: string
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /webhooks/livekit:
+    post:
+      tags:
+        - Webhooks
+      requestBody:
+        required: true
+        content:
+          application/webhook+json:
+            schema:
+              type: string
+              description: A LiveKit webhook event (JSON), exactly as LiveKit signed it.
+        description: A LiveKit webhook event (JSON), exactly as LiveKit signed it.
+      security:
+        - liveKitSignature: []
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  outcome:
+                    type: string
+                    enum:
+                      - handled
+                      - duplicate
+                required:
+                  - outcome
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/register:
+    post:
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                password:
+                  type: string
+                  maxLength: 1024
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                  pattern: ^[^\p{Cc}]*$
+                deviceLabel:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+              required:
+                - email
+                - password
+                - displayName
+              additionalProperties: false
+      responses:
+        "201":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      email:
+                        type: string
+                      displayName:
+                        type: string
+                      avatarUrl:
+                        type:
+                          - string
+                          - "null"
+                      hasPassword:
+                        type: boolean
+                      providers:
+                        type: array
+                        items:
+                          type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - email
+                      - displayName
+                      - avatarUrl
+                      - hasPassword
+                      - providers
+                      - createdAt
+                    additionalProperties: false
+                  tokens:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                      accessTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      refreshToken:
+                        type: string
+                      refreshTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - accessToken
+                      - accessTokenExpiresAt
+                      - refreshToken
+                      - refreshTokenExpiresAt
+                    additionalProperties: false
+                required:
+                  - user
+                  - tokens
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/login:
+    post:
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                deviceLabel:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+              required:
+                - email
+                - password
+              additionalProperties: false
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      email:
+                        type: string
+                      displayName:
+                        type: string
+                      avatarUrl:
+                        type:
+                          - string
+                          - "null"
+                      hasPassword:
+                        type: boolean
+                      providers:
+                        type: array
+                        items:
+                          type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - email
+                      - displayName
+                      - avatarUrl
+                      - hasPassword
+                      - providers
+                      - createdAt
+                    additionalProperties: false
+                  tokens:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                      accessTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      refreshToken:
+                        type: string
+                      refreshTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - accessToken
+                      - accessTokenExpiresAt
+                      - refreshToken
+                      - refreshTokenExpiresAt
+                    additionalProperties: false
+                required:
+                  - user
+                  - tokens
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/google:
+    post:
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                idToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 4096
+                deviceLabel:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+              required:
+                - idToken
+              additionalProperties: false
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      email:
+                        type: string
+                      displayName:
+                        type: string
+                      avatarUrl:
+                        type:
+                          - string
+                          - "null"
+                      hasPassword:
+                        type: boolean
+                      providers:
+                        type: array
+                        items:
+                          type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - email
+                      - displayName
+                      - avatarUrl
+                      - hasPassword
+                      - providers
+                      - createdAt
+                    additionalProperties: false
+                  tokens:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                      accessTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      refreshToken:
+                        type: string
+                      refreshTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - accessToken
+                      - accessTokenExpiresAt
+                      - refreshToken
+                      - refreshTokenExpiresAt
+                    additionalProperties: false
+                  isNewUser:
+                    type: boolean
+                required:
+                  - user
+                  - tokens
+                  - isNewUser
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/guest:
+    post:
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                  pattern: ^[^\p{Cc}]*$
+              required:
+                - displayName
+              additionalProperties: false
+      responses:
+        "201":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  guest:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      displayName:
+                        type: string
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - displayName
+                      - expiresAt
+                    additionalProperties: false
+                  tokens:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                      accessTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      refreshToken:
+                        type: string
+                      refreshTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - accessToken
+                      - accessTokenExpiresAt
+                      - refreshToken
+                      - refreshTokenExpiresAt
+                    additionalProperties: false
+                required:
+                  - guest
+                  - tokens
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/refresh:
+    post:
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+              required:
+                - refreshToken
+              additionalProperties: false
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tokens:
+                    type: object
+                    properties:
+                      accessToken:
+                        type: string
+                      accessTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      refreshToken:
+                        type: string
+                      refreshTokenExpiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - accessToken
+                      - accessTokenExpiresAt
+                      - refreshToken
+                      - refreshTokenExpiresAt
+                    additionalProperties: false
+                required:
+                  - tokens
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/logout:
+    post:
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+              required:
+                - refreshToken
+              additionalProperties: false
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+        - guest
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/logout-all:
+    post:
+      tags:
+        - Auth
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/auth/password/change:
+    post:
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                newPassword:
+                  type: string
+                  maxLength: 1024
+              required:
+                - currentPassword
+                - newPassword
+              additionalProperties: false
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/me:
+    get:
+      tags:
+        - Account
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  email:
+                    type: string
+                  displayName:
+                    type: string
+                  avatarUrl:
+                    type:
+                      - string
+                      - "null"
+                  hasPassword:
+                    type: boolean
+                  providers:
+                    type: array
+                    items:
+                      type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                required:
+                  - id
+                  - email
+                  - displayName
+                  - avatarUrl
+                  - hasPassword
+                  - providers
+                  - createdAt
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    patch:
+      tags:
+        - Account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                  pattern: ^[^\p{Cc}]*$
+                avatarUrl:
+                  anyOf:
+                    - type: string
+                      maxLength: 2048
+                      format: uri
+                    - type: "null"
+              additionalProperties: false
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  email:
+                    type: string
+                  displayName:
+                    type: string
+                  avatarUrl:
+                    type:
+                      - string
+                      - "null"
+                  hasPassword:
+                    type: boolean
+                  providers:
+                    type: array
+                    items:
+                      type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                required:
+                  - id
+                  - email
+                  - displayName
+                  - avatarUrl
+                  - hasPassword
+                  - providers
+                  - createdAt
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - Account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      maxLength: 1024
+                  additionalProperties: false
+                - type: "null"
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings:
+    post:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - instant
+                    - scheduled
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  pattern: ^[^\p{Cc}]*$
+                scheduledStartAt:
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                durationMinutes:
+                  type: integer
+                  minimum: 5
+                  maximum: 1440
+                options:
+                  default:
+                    waitingRoomEnabled: true
+                    muteOnEntry: false
+                    allowScreenShare: true
+                  type: object
+                  properties:
+                    waitingRoomEnabled:
+                      default: true
+                      type: boolean
+                    password:
+                      type: string
+                      minLength: 4
+                      maxLength: 64
+                    muteOnEntry:
+                      default: false
+                      type: boolean
+                    allowScreenShare:
+                      default: true
+                      type: boolean
+                  additionalProperties: false
+              required:
+                - kind
+              additionalProperties: false
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "201":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+                  title:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                      - instant
+                      - scheduled
+                  status:
+                    type: string
+                    enum:
+                      - upcoming
+                      - live
+                      - ended
+                      - cancelled
+                  scheduledStartAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  durationMinutes:
+                    anyOf:
+                      - type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      - type: "null"
+                  startedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  endedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  options:
+                    type: object
+                    properties:
+                      waitingRoomEnabled:
+                        type: boolean
+                      passwordSet:
+                        type: boolean
+                      muteOnEntry:
+                        type: boolean
+                      allowScreenShare:
+                        type: boolean
+                      locked:
+                        type: boolean
+                      maxParticipants:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - waitingRoomEnabled
+                      - passwordSet
+                      - muteOnEntry
+                      - allowScreenShare
+                      - locked
+                      - maxParticipants
+                    additionalProperties: false
+                  host:
+                    anyOf:
+                      - type: object
+                        properties:
+                          displayName:
+                            type: string
+                        required:
+                          - displayName
+                        additionalProperties: false
+                      - type: "null"
+                  myRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      - type: "null"
+                required:
+                  - id
+                  - code
+                  - title
+                  - kind
+                  - status
+                  - scheduledStartAt
+                  - durationMinutes
+                  - startedAt
+                  - endedAt
+                  - options
+                  - host
+                  - myRole
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    get:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            default: upcoming
+            type: string
+            enum:
+              - upcoming
+              - past
+          in: query
+          name: scope
+          required: false
+        - schema:
+            default: 20
+            type: integer
+            minimum: 1
+            maximum: 50
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          in: query
+          name: cursor
+          required: false
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        code:
+                          type: string
+                        title:
+                          type: string
+                        kind:
+                          type: string
+                          enum:
+                            - instant
+                            - scheduled
+                        status:
+                          type: string
+                          enum:
+                            - upcoming
+                            - live
+                            - ended
+                            - cancelled
+                        scheduledStartAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        durationMinutes:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        startedAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        endedAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                        options:
+                          type: object
+                          properties:
+                            waitingRoomEnabled:
+                              type: boolean
+                            passwordSet:
+                              type: boolean
+                            muteOnEntry:
+                              type: boolean
+                            allowScreenShare:
+                              type: boolean
+                            locked:
+                              type: boolean
+                            maxParticipants:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - waitingRoomEnabled
+                            - passwordSet
+                            - muteOnEntry
+                            - allowScreenShare
+                            - locked
+                            - maxParticipants
+                          additionalProperties: false
+                        host:
+                          anyOf:
+                            - type: object
+                              properties:
+                                displayName:
+                                  type: string
+                              required:
+                                - displayName
+                              additionalProperties: false
+                            - type: "null"
+                        myRole:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - host
+                                - cohost
+                                - participant
+                            - type: "null"
+                      required:
+                        - id
+                        - code
+                        - title
+                        - kind
+                        - status
+                        - scheduledStartAt
+                        - durationMinutes
+                        - startedAt
+                        - endedAt
+                        - options
+                        - host
+                        - myRole
+                      additionalProperties: false
+                  nextCursor:
+                    type:
+                      - string
+                      - "null"
+                required:
+                  - items
+                  - nextCursor
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/lookup:
+    post:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  maxLength: 32
+              required:
+                - code
+              additionalProperties: false
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+        - guest
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                      - upcoming
+                      - live
+                      - ended
+                      - cancelled
+                  requiresPassword:
+                    type: boolean
+                required:
+                  - code
+                  - status
+                  - requiresPassword
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}:
+    get:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+                  title:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                      - instant
+                      - scheduled
+                  status:
+                    type: string
+                    enum:
+                      - upcoming
+                      - live
+                      - ended
+                      - cancelled
+                  scheduledStartAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  durationMinutes:
+                    anyOf:
+                      - type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      - type: "null"
+                  startedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  endedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  options:
+                    type: object
+                    properties:
+                      waitingRoomEnabled:
+                        type: boolean
+                      passwordSet:
+                        type: boolean
+                      muteOnEntry:
+                        type: boolean
+                      allowScreenShare:
+                        type: boolean
+                      locked:
+                        type: boolean
+                      maxParticipants:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - waitingRoomEnabled
+                      - passwordSet
+                      - muteOnEntry
+                      - allowScreenShare
+                      - locked
+                      - maxParticipants
+                    additionalProperties: false
+                  host:
+                    anyOf:
+                      - type: object
+                        properties:
+                          displayName:
+                            type: string
+                        required:
+                          - displayName
+                        additionalProperties: false
+                      - type: "null"
+                  myRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      - type: "null"
+                required:
+                  - id
+                  - code
+                  - title
+                  - kind
+                  - status
+                  - scheduledStartAt
+                  - durationMinutes
+                  - startedAt
+                  - endedAt
+                  - options
+                  - host
+                  - myRole
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    patch:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  pattern: ^[^\p{Cc}]*$
+                scheduledStartAt:
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                durationMinutes:
+                  type: integer
+                  minimum: 5
+                  maximum: 1440
+                options:
+                  type: object
+                  properties:
+                    waitingRoomEnabled:
+                      type: boolean
+                    password:
+                      anyOf:
+                        - type: string
+                          minLength: 4
+                          maxLength: 64
+                        - type: "null"
+                    muteOnEntry:
+                      type: boolean
+                    allowScreenShare:
+                      type: boolean
+                    locked:
+                      type: boolean
+                  additionalProperties: false
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+                  title:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                      - instant
+                      - scheduled
+                  status:
+                    type: string
+                    enum:
+                      - upcoming
+                      - live
+                      - ended
+                      - cancelled
+                  scheduledStartAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  durationMinutes:
+                    anyOf:
+                      - type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      - type: "null"
+                  startedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  endedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  options:
+                    type: object
+                    properties:
+                      waitingRoomEnabled:
+                        type: boolean
+                      passwordSet:
+                        type: boolean
+                      muteOnEntry:
+                        type: boolean
+                      allowScreenShare:
+                        type: boolean
+                      locked:
+                        type: boolean
+                      maxParticipants:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - waitingRoomEnabled
+                      - passwordSet
+                      - muteOnEntry
+                      - allowScreenShare
+                      - locked
+                      - maxParticipants
+                    additionalProperties: false
+                  host:
+                    anyOf:
+                      - type: object
+                        properties:
+                          displayName:
+                            type: string
+                        required:
+                          - displayName
+                        additionalProperties: false
+                      - type: "null"
+                  myRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      - type: "null"
+                required:
+                  - id
+                  - code
+                  - title
+                  - kind
+                  - status
+                  - scheduledStartAt
+                  - durationMinutes
+                  - startedAt
+                  - endedAt
+                  - options
+                  - host
+                  - myRole
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/cancel:
+    post:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  code:
+                    type: string
+                  title:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                      - instant
+                      - scheduled
+                  status:
+                    type: string
+                    enum:
+                      - upcoming
+                      - live
+                      - ended
+                      - cancelled
+                  scheduledStartAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  durationMinutes:
+                    anyOf:
+                      - type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      - type: "null"
+                  startedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  endedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                  options:
+                    type: object
+                    properties:
+                      waitingRoomEnabled:
+                        type: boolean
+                      passwordSet:
+                        type: boolean
+                      muteOnEntry:
+                        type: boolean
+                      allowScreenShare:
+                        type: boolean
+                      locked:
+                        type: boolean
+                      maxParticipants:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - waitingRoomEnabled
+                      - passwordSet
+                      - muteOnEntry
+                      - allowScreenShare
+                      - locked
+                      - maxParticipants
+                    additionalProperties: false
+                  host:
+                    anyOf:
+                      - type: object
+                        properties:
+                          displayName:
+                            type: string
+                        required:
+                          - displayName
+                        additionalProperties: false
+                      - type: "null"
+                  myRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      - type: "null"
+                required:
+                  - id
+                  - code
+                  - title
+                  - kind
+                  - status
+                  - scheduledStartAt
+                  - durationMinutes
+                  - startedAt
+                  - endedAt
+                  - options
+                  - host
+                  - myRole
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/join:
+    post:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  maxLength: 32
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                  pattern: ^[^\p{Cc}]*$
+                password:
+                  type: string
+                  maxLength: 1024
+              required:
+                - code
+              additionalProperties: false
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+        - guest
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - admitted
+                  meeting:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      code:
+                        type: string
+                      title:
+                        type: string
+                      options:
+                        type: object
+                        properties:
+                          muteOnEntry:
+                            type: boolean
+                          allowScreenShare:
+                            type: boolean
+                        required:
+                          - muteOnEntry
+                          - allowScreenShare
+                        additionalProperties: false
+                    required:
+                      - id
+                      - code
+                      - title
+                      - options
+                    additionalProperties: false
+                  member:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      role:
+                        type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      livekitIdentity:
+                        type: string
+                    required:
+                      - id
+                      - role
+                      - livekitIdentity
+                    additionalProperties: false
+                  livekit:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                      token:
+                        type: string
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - url
+                      - token
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - status
+                  - meeting
+                  - member
+                  - livekit
+                additionalProperties: false
+        "202":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - waiting
+                  meeting:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      title:
+                        type: string
+                    required:
+                      - id
+                      - title
+                    additionalProperties: false
+                  joinRequest:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - pending
+                          - admitted
+                          - denied
+                          - cancelled
+                          - expired
+                      displayName:
+                        type: string
+                      isGuest:
+                        type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - status
+                      - displayName
+                      - isGuest
+                      - createdAt
+                      - expiresAt
+                    additionalProperties: false
+                  pollAfterMs:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - status
+                  - meeting
+                  - joinRequest
+                  - pollAfterMs
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/join-requests/{requestId}:
+    get:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: requestId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+        - guest
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  joinRequest:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - pending
+                          - admitted
+                          - denied
+                          - cancelled
+                          - expired
+                      displayName:
+                        type: string
+                      isGuest:
+                        type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - status
+                      - displayName
+                      - isGuest
+                      - createdAt
+                      - expiresAt
+                    additionalProperties: false
+                  pollAfterMs:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  meeting:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      code:
+                        type: string
+                      title:
+                        type: string
+                      options:
+                        type: object
+                        properties:
+                          muteOnEntry:
+                            type: boolean
+                          allowScreenShare:
+                            type: boolean
+                        required:
+                          - muteOnEntry
+                          - allowScreenShare
+                        additionalProperties: false
+                    required:
+                      - id
+                      - code
+                      - title
+                      - options
+                    additionalProperties: false
+                  member:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      role:
+                        type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      livekitIdentity:
+                        type: string
+                    required:
+                      - id
+                      - role
+                      - livekitIdentity
+                    additionalProperties: false
+                  livekit:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                      token:
+                        type: string
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - url
+                      - token
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - joinRequest
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    delete:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: requestId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+        - guest
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/rejoin:
+    post:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+        - guest
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - admitted
+                  meeting:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      code:
+                        type: string
+                      title:
+                        type: string
+                      options:
+                        type: object
+                        properties:
+                          muteOnEntry:
+                            type: boolean
+                          allowScreenShare:
+                            type: boolean
+                        required:
+                          - muteOnEntry
+                          - allowScreenShare
+                        additionalProperties: false
+                    required:
+                      - id
+                      - code
+                      - title
+                      - options
+                    additionalProperties: false
+                  member:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      role:
+                        type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      livekitIdentity:
+                        type: string
+                    required:
+                      - id
+                      - role
+                      - livekitIdentity
+                    additionalProperties: false
+                  livekit:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                      token:
+                        type: string
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - url
+                      - token
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - status
+                  - meeting
+                  - member
+                  - livekit
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/join-requests:
+    get:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            default: pending
+            type: string
+            enum:
+              - pending
+          in: query
+          name: status
+          required: false
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                            - pending
+                            - admitted
+                            - denied
+                            - cancelled
+                            - expired
+                        displayName:
+                          type: string
+                        isGuest:
+                          type: boolean
+                        createdAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        expiresAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      required:
+                        - id
+                        - status
+                        - displayName
+                        - isGuest
+                        - createdAt
+                        - expiresAt
+                      additionalProperties: false
+                required:
+                  - items
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/join-requests/admit-all:
+    post:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  admitted:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  pending:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - admitted
+                  - pending
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/join-requests/{requestId}/admit:
+    post:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: requestId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  joinRequest:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - pending
+                          - admitted
+                          - denied
+                          - cancelled
+                          - expired
+                      displayName:
+                        type: string
+                      isGuest:
+                        type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - status
+                      - displayName
+                      - isGuest
+                      - createdAt
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - joinRequest
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/join-requests/{requestId}/deny:
+    post:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: requestId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  joinRequest:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - pending
+                          - admitted
+                          - denied
+                          - cancelled
+                          - expired
+                      displayName:
+                        type: string
+                      isGuest:
+                        type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - id
+                      - status
+                      - displayName
+                      - isGuest
+                      - createdAt
+                      - expiresAt
+                    additionalProperties: false
+                required:
+                  - joinRequest
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/members:
+    get:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        displayName:
+                          type: string
+                        role:
+                          type: string
+                          enum:
+                            - host
+                            - cohost
+                            - participant
+                        isGuest:
+                          type: boolean
+                        livekitIdentity:
+                          type: string
+                        admittedAt:
+                          anyOf:
+                            - type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            - type: "null"
+                      required:
+                        - id
+                        - displayName
+                        - role
+                        - isGuest
+                        - livekitIdentity
+                        - admittedAt
+                      additionalProperties: false
+                required:
+                  - items
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/members/{memberId}/mute:
+    post:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: string
+                  enum:
+                    - microphone
+                    - camera
+              required:
+                - source
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: memberId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tracksMuted:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - tracksMuted
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/mute-all:
+    post:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: string
+                  enum:
+                    - microphone
+              required:
+                - source
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  participantsMuted:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - participantsMuted
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/members/{memberId}/ask-unmute:
+    post:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: string
+                  enum:
+                    - microphone
+                    - camera
+              required:
+                - source
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: memberId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/members/{memberId}/remove:
+    post:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: memberId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/members/{memberId}:
+    patch:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum:
+                    - cohost
+                    - participant
+              required:
+                - role
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: memberId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  displayName:
+                    type: string
+                  role:
+                    type: string
+                    enum:
+                      - host
+                      - cohost
+                      - participant
+                  isGuest:
+                    type: boolean
+                  livekitIdentity:
+                    type: string
+                  admittedAt:
+                    anyOf:
+                      - type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      - type: "null"
+                required:
+                  - id
+                  - displayName
+                  - role
+                  - isGuest
+                  - livekitIdentity
+                  - admittedAt
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/transfer-host:
+    post:
+      tags:
+        - Meetings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memberId:
+                  type: string
+                  maxLength: 64
+              required:
+                - memberId
+              additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  host:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      displayName:
+                        type: string
+                      role:
+                        type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      isGuest:
+                        type: boolean
+                      livekitIdentity:
+                        type: string
+                      admittedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                    required:
+                      - id
+                      - displayName
+                      - role
+                      - isGuest
+                      - livekitIdentity
+                      - admittedAt
+                    additionalProperties: false
+                  previousHost:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      displayName:
+                        type: string
+                      role:
+                        type: string
+                        enum:
+                          - host
+                          - cohost
+                          - participant
+                      isGuest:
+                        type: boolean
+                      livekitIdentity:
+                        type: string
+                      admittedAt:
+                        anyOf:
+                          - type: string
+                            format: date-time
+                            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          - type: "null"
+                    required:
+                      - id
+                      - displayName
+                      - role
+                      - isGuest
+                      - livekitIdentity
+                      - admittedAt
+                    additionalProperties: false
+                required:
+                  - host
+                  - previousHost
+                additionalProperties: false
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v1/meetings/{meetingId}/end:
+    post:
+      tags:
+        - Meetings
+      parameters:
+        - schema:
+            type: string
+            maxLength: 64
+          in: path
+          name: meetingId
+          required: true
+      security:
+        - accessToken: []
+      x-token-types:
+        - user
+      responses:
+        "204":
+          description: No content
+        4XX:
+          description: "Client error: RFC 9457 problem details; `code` says which."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        5XX:
+          description: "Server error or a dependency down (`LIVEKIT_UNAVAILABLE`,
+            `NOT_READY`, …): problem details."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+tags:
+  - name: Auth
+    description: Sign-in, guests and sessions (API §3)
+  - name: Account
+    description: The signed-in user (API §4)
+  - name: Meetings
+    description: Meetings, joining and host controls (API §5–7)
+  - name: Webhooks
+    description: Events from the LiveKit server (API §8)
+  - name: Service
+    description: Health checks and the landing page (API §9)

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../../src/app.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
+import { buildApp } from '../app.js';
 import { FakeLiveKit } from '../fakes/livekit.js';
 import { testConfig, testDatabaseUrl, UNREACHABLE_DATABASE_URL } from '../helpers.js';
 

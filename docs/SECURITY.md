@@ -105,7 +105,7 @@
 - Structured logs with redaction of `authorization`, `password`, `token`, `refreshToken`, `idToken`, cookies; IP addresses kept 14 days at most.
 - Database: the app connects with a least-privilege role (no DDL); migrations run with a separate role.
 - LiveKit webhooks verified by signature over the raw body (JWT from our API key and secret, `sha256` of the body); each event applied once; `401` without a valid signature, `503` on a server without LiveKit settings ([ADR 030](adr/030-livekit-webhooks.md)).
-- Scheduled cleanup removes expired guest sessions, refresh tokens and old audit/webhook rows (see [Database §7](DATABASE.md#7-personal-data-inventory-and-retention)).
+- Scheduled cleanup removes expired guest sessions, refresh tokens and old audit/webhook rows (see [Database §7](DATABASE.md#7-personal-data-inventory-and-retention)). On Vercel it runs through `GET /internal/cleanup`, which needs `Authorization: Bearer $CRON_SECRET` (at least 32 characters in production, compared in constant time; `503` without a secret, `401` otherwise) ([ADR 031](adr/031-cleanup-and-openapi.md)).
 
 ## 9. Privacy and legal (UU PDP)
 

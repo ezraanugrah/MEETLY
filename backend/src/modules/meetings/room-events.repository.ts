@@ -34,10 +34,13 @@ export interface RoomEventsRepository {
   /**
    * The room finished at `at` (whole seconds): connections still open that began before then are
    * closed, and a live meeting that went live before then ends (pending requests expire, `meeting.ended`
-   * is written with reason `room_finished`). Returns whether the meeting ended.
+   * is written with `reason`). Returns whether the meeting ended. `room_finished`: LiveKit's webhook;
+   * `room_gone`: the cleanup job found the room empty or gone (the webhook was lost).
    */
-  finishRoom(meetingId: string, at: Date): Promise<boolean>;
+  finishRoom(meetingId: string, at: Date, reason?: FinishReason): Promise<boolean>;
 }
+
+export type FinishReason = 'room_finished' | 'room_gone';
 
 const laterOf = (a: Date, b: Date) => (a.getTime() >= b.getTime() ? a : b);
 
@@ -90,7 +93,7 @@ export function createRoomEventsRepository(prisma: PrismaClient): RoomEventsRepo
       }
     },
 
-    async finishRoom(meetingId, at) {
+    async finishRoom(meetingId, at, reason = 'room_finished') {
       // LiveKit dates events in whole seconds: whatever began within that second counts as before.
       const before = new Date(at.getTime() + 1000);
       return prisma.$transaction(async (tx) => {
@@ -114,7 +117,7 @@ export function createRoomEventsRepository(prisma: PrismaClient): RoomEventsRepo
         await writeAudit(
           tx,
           meetingId,
-          { actorMemberId: null, action: 'meeting.ended', data: { reason: 'room_finished' } },
+          { actorMemberId: null, action: 'meeting.ended', data: { reason } },
           null,
         );
         return true;

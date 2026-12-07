@@ -1,8 +1,8 @@
 import type { IncomingMessage } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildApp } from '../../src/app.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
 import { genReqId, isWellFormedRequestId } from '../../src/plugins/request-id.js';
+import { buildApp } from '../app.js';
 import { testConfig, UNREACHABLE_DATABASE_URL } from '../helpers.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

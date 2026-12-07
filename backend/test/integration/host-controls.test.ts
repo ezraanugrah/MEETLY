@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type App, buildApp } from '../../src/app.js';
+import type { App } from '../../src/app.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
 import { uuidv7 } from '../../src/lib/uuid.js';
 import {
@@ -14,6 +14,7 @@ import {
   register,
   useApp,
 } from '../api.js';
+import { buildApp } from '../app.js';
 import { FakeLiveKit } from '../fakes/livekit.js';
 import { testConfig, testDatabaseUrl } from '../helpers.js';
 
@@ -122,7 +123,7 @@ const roleIn = async (memberId: string) =>
 
 beforeAll(async () => {
   prisma = createPrismaClient(testDatabaseUrl());
-  app = buildApp(testConfig(), { prisma, liveKit, rateLimiter: { cleanupProbability: 0 } });
+  app = buildApp(testConfig(), { prisma, liveKit });
   await app.ready();
   useApp(app);
 });

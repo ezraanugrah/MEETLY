@@ -5,9 +5,9 @@ export interface RateLimitRepository {
   hit(key: string, windowStart: Date): Promise<number>;
   /** The counter of `key` in the window starting at `windowStart` (0 when there is none). */
   count(key: string, windowStart: Date): Promise<number>;
-  /** Deletes counters of windows that started before `cutoff`; returns how many. */
-  deleteBefore(cutoff: Date): Promise<number>;
 }
+
+// Old counters are deleted by the cleanup job (src/jobs, task 3.6), not on requests.
 
 export function createRateLimitRepository(prisma: PrismaClient): RateLimitRepository {
   return {
@@ -27,13 +27,6 @@ export function createRateLimitRepository(prisma: PrismaClient): RateLimitReposi
         select: { count: true },
       });
       return row?.count ?? 0;
-    },
-
-    async deleteBefore(cutoff) {
-      const { count } = await prisma.rateLimitCounter.deleteMany({
-        where: { windowStart: { lt: cutoff } },
-      });
-      return count;
     },
   };
 }

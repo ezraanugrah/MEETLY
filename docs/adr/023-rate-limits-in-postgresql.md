@@ -8,7 +8,7 @@
 - Table `rate_limit_counters (key, window_start, count)`; one atomic `INSERT … ON CONFLICT DO UPDATE SET count = count + 1 RETURNING count` per rule and request (fixed windows).
 - Keys are `<rule>:<first 32 chars of base64url SHA-256 of the lower-cased subject>`: no raw IP or email is stored.
 - Over the limit: `429 RATE_LIMITED`, `Retry-After` header and `retryAfterSeconds` (seconds left in the window).
-- Old counters (more than a day) are deleted on about 1 % of calls, until Phase 3 adds a cleanup job.
+- Old counters (more than a day) were deleted on about 1 % of calls until Phase 3. Since task 3.6 the cleanup job deletes them ([ADR 031](031-cleanup-and-openapi.md)).
 - The client IP is the socket address locally and `X-Forwarded-For` on Vercel (`trustProxy`), which Vercel overwrites.
 
 ## Consequences

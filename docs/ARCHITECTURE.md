@@ -203,13 +203,14 @@ backend/src/
 │  ├─ host-controls/        admit/deny, mute, remove, roles, transfer, end
 │  ├─ livekit/              LiveKitGateway interface + SDK implementation
 │  └─ webhooks/             LiveKit webhook receiver
-├─ jobs/                    cleanup (expired guests, tokens, requests, old meetings)
+├─ jobs/                    cleanup: unstarted and abandoned meetings, waiting requests, retention
 └─ lib/                     crypto, meeting-code generator, clock, errors
 ```
 
 - **Route → service → repository.** Routes validate input and map errors; services hold the rules from the [SRS](SRS.md) and run in database transactions; repositories are the only code that touches Prisma.
 - **`LiveKitGateway` interface** (create room, issue token, mute track, remove participant, update attributes, send data, delete room). Tests use a fake; integration tests in Phase 3 also run against a real local LiveKit dev server.
-- Cleanup jobs run in-process every hour (one instance in the MVP; a PostgreSQL advisory lock keeps them single when there are more instances later).
+- The cleanup job runs in-process every hour on a long-running server, and once a day on Vercel (Vercel Cron → `GET /internal/cleanup` with `CRON_SECRET`). Every step is safe to run twice or at the same time, so no lock is needed ([ADR 031](adr/031-cleanup-and-openapi.md)).
+- `backend/openapi.yaml` (OpenAPI 3.1) is generated from the route schemas (`npm run openapi`); contract tests check every response the tests receive against it ([ADR 031](adr/031-cleanup-and-openapi.md)).
 - The API is stateless; it can run on any host and scale horizontally later.
 
 ## 7. Key sequences
@@ -366,6 +367,7 @@ Configuration for every environment comes from environment variables; `.env.exam
 | 028 | LiveKit: one gateway file imports the SDK; tokens write out every grant (camera and microphone, screen share only when allowed, nothing admin), `expiresAt` read from the signed `exp`; `sendData` never broadcasts on an empty list; LiveKit optional (all-or-nothing settings, `/readyz` checks it only when configured) ([adr/028](adr/028-livekit-gateway-and-tokens.md)) | LiveKit allows whatever a token leaves out; the API must run before LiveKit Cloud exists | Grant only the true rights; our own clock for `expiresAt`; readiness failing without LiveKit |
 | 029 | Host controls: act only on lower ranks (host > co-host > participant), guests never co-host or host, host-only role change/transfer/end re-checked in the transaction; database first then LiveKit (remove and end retry-safe, badge updates best effort); audit only when an action takes effect; without LiveKit settings rooms count as empty ([adr/029](adr/029-host-controls.md)) | Removed members must never get a new token even if LiveKit fails; one rule instead of a permission table | LiveKit first, `503` on badge failures, fixed permission table |
 | 030 | LiveKit webhooks: signature checked on the raw body in the gateway file; event id claimed first and released on failure (each event applied once); decisions read the database as it is now; live from the first admitted `participant_joined` (not `room_started`), `room_finished` ends only a live meeting that went live before it; anyone not admitted is removed again on `participant_joined`; aborted connections are not attendance; a co-host in the call becomes host only when the host leaves with Leave ([adr/030](adr/030-livekit-webhooks.md)) | NFR-REL-03; closes ADR 029's token gap for full connections; the room exists before anyone is in it | Live on `room_started`, recording ids after applying, promoting on any disconnect, a room-id column |
+| 031 | Cleanup job: unstarted meetings end after 24 h, live meetings end only when LiveKit reports the room empty or gone after 15 quiet minutes (`ended_at` = last known activity), waiting requests expire, retention deletes per Database §7; every step idempotent so no lock; hourly in the server, daily on Vercel Cron with `CRON_SECRET`. `openapi.yaml` generated from the zod route schemas and checked by tests, which also validate every response ([adr/031](adr/031-cleanup-and-openapi.md)) | Retention must actually happen; a lost webhook must not leave a meeting live; Vercel has no long-running process; one source of truth for the API contract | Advisory lock, database-side schedulers, cleaning only on read, hand-written OpenAPI |
 
 Each ADR gets its own short file under `docs/adr/` when it is first implemented or changed.
 

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { type App, buildApp } from '../../src/app.js';
+import type { App } from '../../src/app.js';
 import type { LiveKitConfig } from '../../src/config/env.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
 import {
@@ -14,6 +14,7 @@ import {
   register,
   useApp,
 } from '../api.js';
+import { buildApp } from '../app.js';
 import { FakeLiveKit } from '../fakes/livekit.js';
 import { testConfig, testDatabaseUrl } from '../helpers.js';
 

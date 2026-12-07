@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type App, buildApp } from '../../src/app.js';
+import type { App } from '../../src/app.js';
 import { Prisma } from '../../src/generated/prisma/client.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
 import { uuidv7 } from '../../src/lib/uuid.js';
@@ -23,6 +23,7 @@ import {
   register,
   useApp,
 } from '../api.js';
+import { buildApp } from '../app.js';
 import { testConfig, testDatabaseUrl } from '../helpers.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -39,7 +40,7 @@ const addMember = (
 
 beforeAll(async () => {
   prisma = createPrismaClient(testDatabaseUrl());
-  app = buildApp(testConfig(), { prisma, rateLimiter: { cleanupProbability: 0 } });
+  app = buildApp(testConfig(), { prisma });
   await app.ready();
   useApp(app);
 });
@@ -564,7 +565,7 @@ describe('POST /v1/meetings/lookup', () => {
     const fixed = new Date('2026-12-04T09:00:10Z');
     const limited = buildApp(testConfig(), {
       prisma,
-      rateLimiter: { cleanupProbability: 0, now: () => fixed },
+      rateLimiter: { now: () => fixed },
     });
     await limited.ready();
     try {

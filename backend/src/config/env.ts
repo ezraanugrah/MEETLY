@@ -28,6 +28,9 @@ export interface LiveKitConfig {
 /** LiveKit secrets shorter than this are refused in production (they sign access tokens). */
 export const MIN_PRODUCTION_LIVEKIT_SECRET = 32;
 
+/** Cron secrets shorter than this are refused in production (they start the cleanup job). */
+export const MIN_PRODUCTION_CRON_SECRET = 32;
+
 export interface AppConfig {
   nodeEnv: NodeEnv;
   host: string;
@@ -44,6 +47,11 @@ export interface AppConfig {
   trustProxy: boolean;
   /** `null` until LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET are set. */
   liveKit: LiveKitConfig | null;
+  /**
+   * Bearer secret that `GET /internal/cleanup` requires (Vercel Cron sends it as
+   * `Authorization: Bearer <CRON_SECRET>`). `null`: that endpoint answers 503.
+   */
+  cronSecret: string | null;
 }
 
 /** Treats an empty value (e.g. `PORT=` in `.env`) as "not set", so the default applies. */
@@ -138,6 +146,10 @@ const envSchema = z
       z.string().trim().regex(/^\S+$/, { error: 'must not contain spaces' }).optional(),
     ),
     LIVEKIT_API_SECRET: z.preprocess(unsetIfEmpty, z.string().trim().min(1).optional()),
+    CRON_SECRET: z.preprocess(
+      unsetIfEmpty,
+      z.string().trim().regex(/^\S+$/, { error: 'must not contain spaces' }).optional(),
+    ),
   })
   .superRefine((env, context) => {
     // LiveKit is all or nothing: a half-configured server would fail at the first join.
@@ -162,6 +174,17 @@ const envSchema = z
         code: 'custom',
         path: ['LIVEKIT_API_SECRET'],
         message: `must be at least ${MIN_PRODUCTION_LIVEKIT_SECRET} characters in production`,
+      });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      env.CRON_SECRET !== undefined &&
+      env.CRON_SECRET.length < MIN_PRODUCTION_CRON_SECRET
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['CRON_SECRET'],
+        message: `must be at least ${MIN_PRODUCTION_CRON_SECRET} characters in production`,
       });
     }
   });
@@ -218,5 +241,6 @@ export function parseEnv(env: Readonly<Record<string, string | undefined>>): App
             apiSecret: parsed.LIVEKIT_API_SECRET,
           }
         : null,
+    cronSecret: parsed.CRON_SECRET ?? null,
   };
 }

@@ -34,7 +34,20 @@ export const liveKitWebhookRoutes: FastifyPluginAsyncZod<LiveKitWebhookRoutesOpt
 
   app.post(
     '/webhooks/livekit',
-    { schema: { response: { 200: webhookResultSchema } } },
+    {
+      schema: {
+        consumes: ['application/webhook+json'],
+        security: [{ liveKitSignature: [] }],
+        response: { 200: webhookResultSchema },
+      },
+      // Read as raw text, not validated by a schema: the signature covers the exact bytes.
+      config: {
+        openapiRequestBody: {
+          type: 'string',
+          description: 'A LiveKit webhook event (JSON), exactly as LiveKit signed it.',
+        },
+      },
+    },
     async (request) => {
       if (typeof request.body !== 'string') {
         throw new AppError({

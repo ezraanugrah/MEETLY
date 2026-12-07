@@ -55,13 +55,7 @@ export interface RateLimiter {
 
 export interface RateLimiterOptions {
   now?: () => Date;
-  /** Chance per call of deleting old counters (cheap housekeeping until Phase 3's cleanup job). */
-  cleanupProbability?: number;
-  random?: () => number;
 }
-
-/** Counters older than this are deleted by the housekeeping step. */
-const KEEP_COUNTERS_MS = 24 * 60 * 60 * 1000;
 
 /** Emails and IPs are personal data: the counter key holds a hash, not the value. */
 function counterKey(rule: RateLimitRule, subject: string): string {
@@ -78,8 +72,6 @@ export function createRateLimiter(
   options: RateLimiterOptions = {},
 ): RateLimiter {
   const now = options.now ?? (() => new Date());
-  const cleanupProbability = options.cleanupProbability ?? 0.01;
-  const random = options.random ?? Math.random;
 
   function windowOf(rule: RateLimitRule, time: Date) {
     const windowMs = rule.windowSeconds * 1000;
@@ -110,10 +102,6 @@ export function createRateLimiter(
         if (count > rule.limit) {
           retryAfterSeconds = Math.max(retryAfterSeconds, window.secondsLeft);
         }
-      }
-
-      if (cleanupProbability > 0 && random() < cleanupProbability) {
-        await repository.deleteBefore(new Date(time.getTime() - KEEP_COUNTERS_MS));
       }
 
       if (retryAfterSeconds > 0) throw rateLimited(retryAfterSeconds);

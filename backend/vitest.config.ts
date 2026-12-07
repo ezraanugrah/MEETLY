@@ -18,6 +18,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     globalSetup: ['test/global-setup.ts'],
+    // Fails any test that received a response openapi.yaml does not describe (test/app.ts).
+    setupFiles: ['test/contract/setup.ts'],
     // Tests never see the development DATABASE_URL.
     env: {
       NODE_ENV: 'test',
@@ -31,6 +33,8 @@ export default defineConfig({
       LIVEKIT_API_URL: '',
       LIVEKIT_API_KEY: '',
       LIVEKIT_API_SECRET: '',
+      // The cleanup endpoint is tested with its own secret.
+      CRON_SECRET: '',
     },
   },
 });

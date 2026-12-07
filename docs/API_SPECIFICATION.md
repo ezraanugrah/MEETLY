@@ -8,7 +8,7 @@
 | Format | JSON over HTTPS, UTF-8, `camelCase` fields, ISO-8601 UTC timestamps |
 | Related | [Database](DATABASE.md) · [Security](SECURITY.md) · [User Flow](USER_FLOW.md) · [Architecture](ARCHITECTURE.md) |
 
-The Meetly API manages accounts, meetings, membership and host controls, and issues **LiveKit access tokens**. Audio, video and chat never pass through this API: they go directly between the app and the LiveKit server. A machine-readable OpenAPI 3.1 file (`backend/openapi.yaml`) is produced in Phase 3 (task 3.6) from the same schemas the server validates with, and contract tests keep this document, the OpenAPI file and the code in sync.
+The Meetly API manages accounts, meetings, membership and host controls, and issues **LiveKit access tokens**. Audio, video and chat never pass through this API: they go directly between the app and the LiveKit server. A machine-readable OpenAPI 3.1 file, [`backend/openapi.yaml`](../backend/openapi.yaml), is generated from the same schemas the server validates with (`npm run openapi`, task 3.6). Contract tests keep this document, the OpenAPI file and the code in sync: every response in the backend tests is checked against the file ([ADR 031](adr/031-cleanup-and-openapi.md)).
 
 ## 1. Conventions
 
@@ -350,3 +350,11 @@ Removal and meeting end are signalled by LiveKit's own disconnect reasons (parti
 | `POST /auth/password/forgot` | 3 / hour per email |
 | Host-control endpoints | 60 / min per member |
 | Everything else | 300 / min per account |
+
+## 11. Internal
+
+Not part of the app's API, and not in `openapi.yaml`.
+
+| Method & path | Auth | Response |
+|---|---|---|
+| `GET /internal/cleanup` | `Authorization: Bearer <CRON_SECRET>` (Vercel Cron sends it) | Runs the cleanup job once ([ADR 031](adr/031-cleanup-and-openapi.md)) → `200` with counts: `{ startedAt, durationMs, waitingRequestsExpired, meetingsNotStartedEnded, liveMeetings: { checked, ended, skipped } \| null, deleted: { … } }`. `401 UNAUTHENTICATED` for any other caller, `503 NOT_CONFIGURED` on a server without `CRON_SECRET`. Safe to call again at any time |

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type App, buildApp } from '../../src/app.js';
+import type { App } from '../../src/app.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
 import { uuidv7 } from '../../src/lib/uuid.js';
 import {
@@ -14,6 +14,7 @@ import {
   register,
   useApp,
 } from '../api.js';
+import { buildApp } from '../app.js';
 import { FakeLiveKit } from '../fakes/livekit.js';
 import { testConfig, testDatabaseUrl } from '../helpers.js';
 
@@ -80,7 +81,7 @@ const roomOf = (meeting: MeetingBody) => `mtg_${meeting.id}`;
 
 beforeAll(async () => {
   prisma = createPrismaClient(testDatabaseUrl());
-  app = buildApp(testConfig(), { prisma, liveKit, rateLimiter: { cleanupProbability: 0 } });
+  app = buildApp(testConfig(), { prisma, liveKit });
   await app.ready();
   useApp(app);
 });
@@ -364,7 +365,7 @@ describe('POST /v1/meetings/join — refusals, in the order of API §6', () => {
     const limited = buildApp(testConfig(), {
       prisma,
       liveKit,
-      rateLimiter: { cleanupProbability: 0, now: () => fixed },
+      rateLimiter: { now: () => fixed },
     });
     await limited.ready();
     try {
@@ -708,7 +709,7 @@ describe('waiting room, host side (API §7)', () => {
 
 describe('without LiveKit configured (the default until task 3.3)', () => {
   it('says so with 503 instead of pretending a call can start', async () => {
-    const plain = buildApp(testConfig(), { prisma, rateLimiter: { cleanupProbability: 0 } });
+    const plain = buildApp(testConfig(), { prisma });
     await plain.ready();
     try {
       const ana = await register();

@@ -8,6 +8,7 @@ import {
   type TokenService,
 } from '../lib/tokens.js';
 import { unauthenticated } from '../modules/auth/auth.service.js';
+import { ACCEPTED_TOKENS } from './openapi.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -48,7 +49,8 @@ async function authenticate(app: FastifyInstance, options: { tokens: TokenServic
       }
       request.auth = claims;
     };
-    return handler;
+    // Read by the OpenAPI document: this route needs an access token of these kinds.
+    return Object.assign(handler, { [ACCEPTED_TOKENS]: allowed });
   });
 }
 

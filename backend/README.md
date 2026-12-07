@@ -59,6 +59,7 @@ Restart `npm run dev`; `GET /readyz` now lists `"livekit":"ok"`. `npm run smoke:
 | `npm run db:migrate` | `prisma migrate dev` against `DATABASE_URL` (development only) |
 | `npm run db:deploy` | `prisma migrate deploy` (applies committed migrations; CI/production) |
 | `npm run keys:jwt` | Print a new Ed25519 `JWT_PRIVATE_KEY=…` line (one per environment; never commit it) |
+| `npm run openapi` | Write [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1) from the route schemas. Run it after changing a route and commit the file: a test fails while it is out of date |
 | `npm run smoke:livekit` | End-to-end check against a running API (`MEETLY_API_URL`, default `http://localhost:3000/v1`) and the LiveKit server in `.env`: throwaway accounts, host and guest tokens connect to LiveKit, rights read back from LiveKit, tampered token refused, then host controls (role badge, mute of a real track published by the `lk` CLI if installed, ask to unmute, remove, end) and webhooks with `lk` (meeting turns live, a removed member who reconnects is sent out, the co-host becomes host when the host leaves), accounts deleted |
 
 ## Endpoints
@@ -112,6 +113,10 @@ Rate limits (API §10) answer `429 RATE_LIMITED` with `Retry-After`. Health and 
 | `GET /readyz` | `200 {"status":"ready","checks":{"database":"ok","livekit":"ok"}}` (`livekit` only when LiveKit is configured), or `503` problem+json with `code: "NOT_READY"` and `checks` |
 | `GET /` | Landing page for browsers (English/Indonesian, live database and LiveKit status, links); JSON for other clients. Self-contained HTML (no scripts or external files) with a strict `Content-Security-Policy` |
 
+Internal (not in `openapi.yaml`): `GET /internal/cleanup` runs the cleanup job once for Vercel Cron. It needs `Authorization: Bearer $CRON_SECRET`; without `CRON_SECRET` it answers `503 NOT_CONFIGURED`, to anyone else `401` ([API §11](../docs/API_SPECIFICATION.md#11-internal)).
+
+The whole contract is in [`openapi.yaml`](openapi.yaml), generated from the same zod schemas the routes validate with ([ADR 031](../docs/adr/031-cleanup-and-openapi.md)).
+
 Every response carries `X-Request-Id` (a well-formed incoming value is reused, otherwise a UUID is generated). Errors are RFC 9457 `application/problem+json` with `type`, `title`, `status`, `code`, `detail`, `requestId` (and `errors[]` for `VALIDATION_FAILED`). Unexpected errors return a generic `500 INTERNAL`; details only go to the logs.
 
 ## Layout
@@ -123,7 +128,9 @@ src/
 ├─ vercel.ts              request handler for Vercel Functions
 ├─ app.ts                 buildApp(config, deps): Fastify instance (tests inject their own deps)
 ├─ config/env.ts          zod-validated environment
-├─ plugins/               request id, problem-details error + 404 handlers, access-token check (requireAuth)
+├─ plugins/               request id, problem-details error + 404 handlers, access-token check (requireAuth),
+│                         OpenAPI document (@fastify/swagger + zod schemas)
+├─ jobs/                  cleanup job (ADR 031): repository · job · GET /internal/cleanup
 ├─ lib/                   errors, logger (pino redaction), Prisma client factory, timeouts,
 │                         password hashing (argon2id), access/refresh tokens, UUIDv7, language
 ├─ modules/health/        routes · schemas · service · repository
@@ -140,18 +147,24 @@ src/
 └─ generated/prisma/      Prisma client (generated, gitignored)
 scripts/generate-jwt-key.mjs  prints a new JWT_PRIVATE_KEY
 scripts/livekit-smoke.ts      end-to-end check against a real LiveKit server (npm run smoke:livekit)
+scripts/generate-openapi.ts   writes openapi.yaml (npm run openapi)
+openapi.yaml                  OpenAPI 3.1 contract, generated; checked by test/contract
 livekit-dev.yaml              local LiveKit config: webhooks to the local API (development key only)
 prisma/
 ├─ schema.prisma          models (camelCase fields mapped to snake_case columns)
 └─ migrations/            SQL migrations (committed, reviewed)
 test/
 ├─ global-setup.ts        applies migrations to the test database
+├─ app.ts                 buildApp for tests: the real app plus a check of every response against openapi.yaml
+├─ contract/              response checker, per-test setup (fails a test on a response the file does not
+│                         describe), and tests that the file, the routes and the API spec agree
 ├─ unit/                  env, errors, request id, logger redaction, landing page, passwords, tokens,
 │                         rate limiter, Google verifier, meeting codes and UUIDv7, LiveKit tokens
 │                         and server calls (against a local stand-in for LiveKit's API)
 └─ integration/           health, landing page, users table, Vercel handler, every auth/account
                           flow (FR-AUTH-01…06, FR-ACC-01, guests, Google), every meetings, join and
-                          host-control rule (FR-HOST-09 on every host endpoint), against PostgreSQL;
+                          host-control rule (FR-HOST-09 on every host endpoint), every cleanup rule
+                          at its boundary, against PostgreSQL;
                           `test/fakes/livekit.ts` stands in for LiveKit
 ```
 
@@ -172,6 +185,7 @@ The owner connected this repository to a Vercel project, so every push to `main`
 - **Database:** Neon Postgres, Free plan, region Singapore (`aws-ap-southeast-1`), resource `meetly-db`, added through the Vercel Marketplace on 2026-12-04 (owner approved). The integration manages the environment variables in the Vercel project (production, preview and development): the app uses `DATABASE_URL` (pooled); `DATABASE_URL_UNPOOLED` is the direct connection for migrations. A free Neon database sleeps when idle, so the first request after a pause is slower.
 - **Migrations** (after adding one under `prisma/migrations/`): pull the variables into a file outside the repository (`vercel env pull <file> --environment=production`), then run `DATABASE_URL=<value of DATABASE_URL_UNPOOLED> npm run db:deploy`, and delete the file.
 - **Secrets:** `JWT_PRIVATE_KEY` is set in the Vercel project for Production and Preview (`npm run -s keys:jwt`, then `vercel env add JWT_PRIVATE_KEY production` with the PEM on stdin; never in the repository). `GOOGLE_CLIENT_IDS` is added once the owner has created the Google OAuth client (task 2.4). `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` are added once the owner has created a LiveKit Cloud project; until then joins on Vercel answer `503 LIVEKIT_UNAVAILABLE` and `/readyz` leaves LiveKit out. The Vercel entrypoint trusts `X-Forwarded-For` for client IPs, because Vercel overwrites that header.
+- **Cleanup (task 3.6):** [`vercel.json`](vercel.json) adds a Vercel Cron job: every day at 19:00 UTC (02:00 WIB) Vercel calls `GET /internal/cleanup` with `Authorization: Bearer $CRON_SECRET`. `CRON_SECRET` (at least 32 random characters) is set for Production with `vercel env add CRON_SECRET production`, never in the repository. Without it the endpoint answers `503` and nothing is cleaned on Vercel. The Hobby plan runs cron jobs once a day at most; a long-running server (`npm start`) runs the job every hour itself.
 - **Invalid environment:** if `DATABASE_URL` or `JWT_PRIVATE_KEY` is missing or invalid, every request returns `503` problem+json with `code: "NOT_CONFIGURED"`, and the function log names the variable. Vercel sets `NODE_ENV=production`. Changes to environment variables need a new deployment.
 - **Log warning:** `pg` prints a "SECURITY WARNING" about `sslmode=require` at start-up. It means `require` is treated as the stricter `verify-full` (certificate checked), which is what we want; nothing to fix.
 - **Check a build locally** with the same CLI version Vercel uses (shown at the top of its build log), from a copy of the repository so `.vercel/` and `.env.local` stay out of this checkout: `vercel link`, `vercel pull --environment=production`, `vercel build --prod`.
@@ -194,7 +208,7 @@ The owner connected this repository to a Vercel project, so every push to `main`
 
 ## Tests
 
-`npm test` runs unit tests and integration tests (a fresh `JWT_PRIVATE_KEY` is generated for every run in `vitest.config.ts`; each test uses its own emails and client IPs so rate-limit counters never collide) that use `app.inject()` against the real PostgreSQL database in `TEST_DATABASE_URL`. The global setup refuses to run unless the database name ends in `_test`. Locally the tests use your Homebrew/Postgres.app PostgreSQL; CI uses a PostgreSQL service (Testcontainers needs Docker and is CI-only).
+`npm test` runs unit, integration and contract tests (every response the tests receive is checked against `openapi.yaml`, see [ADR 031](../docs/adr/031-cleanup-and-openapi.md); a fresh `JWT_PRIVATE_KEY` is generated for every run in `vitest.config.ts`; each test uses its own emails and client IPs so rate-limit counters never collide) that use `app.inject()` against the real PostgreSQL database in `TEST_DATABASE_URL`. The global setup refuses to run unless the database name ends in `_test`. Locally the tests use your Homebrew/Postgres.app PostgreSQL; CI uses a PostgreSQL service (Testcontainers needs Docker and is CI-only).
 
 ## Dependency notes
 

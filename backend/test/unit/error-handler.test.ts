@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { buildApp } from '../../src/app.js';
 import { AppError } from '../../src/lib/errors.js';
 import { createPrismaClient, type PrismaClient } from '../../src/lib/prisma.js';
 import { toProblem } from '../../src/plugins/error-handler.js';
+import { buildApp } from '../app.js';
 import { testConfig, UNREACHABLE_DATABASE_URL } from '../helpers.js';
 
 const REQUEST_ID = 'req-1';
