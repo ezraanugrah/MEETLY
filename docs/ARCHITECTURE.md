@@ -403,7 +403,7 @@ Homebrew is Tier 3 on Intel Macs with macOS 26 (it builds formulae from source),
 | Java | Only Azul Zulu 13 (`JAVA_HOME`) | **Temurin JDK 21.0.13** in `~/Library/Java/JavaVirtualMachines`. Gradle runs with `JAVA_HOME=$(/usr/libexec/java_home -v 21)`; the system default stays 13 |
 | Android Studio | Not installed | Installed in `/Applications` (bundled JBR 25) |
 | Android SDK | Platforms 34, 36 | Platforms 34, 36, **37.2**; platform-tools 37.0.3; emulator 37.3.10 |
-| Emulator / AVDs | `Pixel_8` (API 37 x86_64, 16 KB pages) and three broken API 33 AVDs | Same; the API 37 image cold-boots very slowly on this Intel Mac — physical phones are preferred for testing |
+| Emulator / AVDs | `Pixel_8` (API 37 x86_64, 16 KB pages) and three broken API 33 AVDs | Same; the API 37 image does not finish booting on this Intel Mac (still `offline` after 10 minutes, 2026-12-07), and the `android-35` image folder is empty — physical phones are used for testing, an x86_64 image without 16 KB pages would need a download |
 | Gradle | Wrapper cache 9.1.0 | Wrapper **9.8.1**, distribution checksum pinned in `gradle-wrapper.properties` |
 | Node.js / npm | 26.0.0 / 11.12.1 (Homebrew) | **26.14.0 / 11.21.3** from nodejs.org in `~/.local` (first on `PATH`; Homebrew's copy is shadowed) |
 | PostgreSQL | Not installed | **18.7** via Postgres.app; databases `meetly_dev`, `meetly_test`. Start it from Postgres.app after a reboot |

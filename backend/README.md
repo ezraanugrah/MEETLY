@@ -43,6 +43,21 @@ Restart `npm run dev`; `GET /readyz` now lists `"livekit":"ok"`. `npm run smoke:
 
 `HOST=0.0.0.0` (default) makes the API reachable from the Android emulator (`http://10.0.2.2:3000`) and from phones on the same Wi-Fi (`http://<Mac LAN IP>:3000`).
 
+### Calls from phones on the same Wi-Fi
+
+Until LiveKit Cloud exists (decision 10), a phone can join calls through the Mac when both are on the same Wi-Fi. Find the Mac's address with `ipconfig getifaddr en0` (below: `192.168.1.73`), then:
+
+```sh
+livekit-server --dev --bind 127.0.0.1 --bind 192.168.1.73 --config livekit-dev.yaml   # signalling on the LAN too
+LIVEKIT_URL=ws://192.168.1.73:7880 npm run dev                                         # the shell wins over .env
+```
+
+and build the app against the Mac (from `android/`): `./gradlew :app:exportDebugApk -Pmeetly.apiBaseUrl=http://192.168.1.73:3000/v1/` → `apk/Meetly-<version>-debug-local.apk`. Debug builds allow plain HTTP only to the emulator's address, localhost and the host of a plain-HTTP `meetly.apiBaseUrl` (the generated `network_security_config.xml`). LiveKit's media already uses the Mac's LAN addresses (UDP 7882, TCP 7881).
+
+- The API and LiveKit's development key (`devkey` / `secret`, public) are then reachable by everyone on that Wi-Fi: use it on a home network only while testing, and restart LiveKit with `--bind 127.0.0.1` alone afterwards.
+- Browsers on phones cannot use it: they open the camera only on HTTPS pages, so the web app on a phone waits for hosting (decision 10).
+- The Mac's firewall must let `livekit-server` and `node` accept connections, and some routers keep Wi-Fi clients apart ("AP isolation").
+
 ## Commands
 
 | Command | What it does |

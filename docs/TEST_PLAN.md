@@ -53,7 +53,7 @@
 
 | Type | Item | Notes |
 |---|---|---|
-| Emulator | `Pixel_8` AVD, API 37, x86_64 (exists on the Mac) | UI and flows; camera can use the Mac webcam; not used for performance numbers |
+| Emulator | `Pixel_8` AVD, API 37, x86_64 (exists on the Mac, but its 16 KB-page image does not boot on this Intel Mac; an x86_64 image without 16 KB pages needs a download) | UI and flows; camera can use the Mac webcam; not used for performance numbers |
 | Physical phone A | Owner's main phone (to be confirmed) | Host role in most tests |
 | Physical phone B | Second phone, ideally a mid-range device from a common brand in Indonesia (Xiaomi, OPPO, vivo, Samsung) | Battery-saver behaviour (risk R6) |
 | Physical phone C (optional) | Older phone, Android 8–10 | minSdk 26 check, low-end performance |

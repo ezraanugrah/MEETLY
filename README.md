@@ -2,7 +2,7 @@
 
 **Meet Without Limits.** A video meeting app for Android phones — and, through a web app, for Windows and Mac laptops — that combines the simplicity of Google Meet with the meeting controls of Zoom, built to be light on data and battery, private by default, and free of advertisements.
 
-> **Status: Phase 6 — web app for laptops (in progress).** Video calls work in the web app on a Mac: start a meeting, share the `/j/<meeting ID>` link, admit people from the waiting room, talk with video and audio through LiveKit, end the meeting for everyone (checked with a real local LiveKit server on 2026-12-07). Not online yet: a phone joining through the link needs LiveKit Cloud and a hosted web app (decision 10). The Android app has accounts and sessions, and its meeting screens (New Meeting, Join, pre-join, waiting room, meeting room) are built in Phase 4, which is in progress: they still need to be tried in a call on a phone. Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: Phase 6 — web app for laptops (in progress).** Video calls work in the web app on a Mac: start a meeting, share the `/j/<meeting ID>` link, admit people from the waiting room, talk with video and audio through LiveKit, end the meeting for everyone (checked with a real local LiveKit server on 2026-12-07). Not online yet: a phone joining through the link needs LiveKit Cloud and a hosted web app (decision 10). The Android app has accounts and sessions, and its meeting screens (New Meeting, Join, pre-join, waiting room, meeting room) are built in Phase 4, which is in progress: they still need to be tried in a call on a phone (a phone on the Mac's Wi-Fi can already call through the Mac: [backend README](backend/README.md#calls-from-phones-on-the-same-wi-fi)). Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## What the first release (MVP) will do
 
@@ -69,7 +69,7 @@ cd android
 ./gradlew :app:exportDebugApk                                      # APK → ../apk/Meetly-<version>-debug.apk
 ```
 
-Install the APK on a phone (allow "install unknown apps" for your file manager) or open `android/` in Android Studio and press Run. The app talks to the live API (`https://meetly-tawny-one.vercel.app/v1/`). To use a local backend from the emulator instead, build with `-Pmeetly.apiBaseUrl=http://10.0.2.2:3000/v1/` (debug builds allow plain HTTP to that address only). Debug builds also show the Design Catalog under Profile.
+Install the APK on a phone (allow "install unknown apps" for your file manager) or open `android/` in Android Studio and press Run. The app talks to the live API (`https://meetly-tawny-one.vercel.app/v1/`). To use a local backend from the emulator instead, build with `-Pmeetly.apiBaseUrl=http://10.0.2.2:3000/v1/`; for a phone on the same Wi-Fi as the Mac, with the Mac's address (debug builds allow plain HTTP only to the emulator's address, localhost and that host). Calls on a phone before LiveKit Cloud exists: [backend README](backend/README.md#calls-from-phones-on-the-same-wi-fi). Debug builds also show the Design Catalog under Profile.
 
 **Backend**
 
