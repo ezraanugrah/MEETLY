@@ -48,14 +48,16 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     notSetUp: 'Not set up yet',
     apps: 'The app',
     android: 'Android',
-    androidState: 'In development: accounts work, video meetings are coming',
+    androidState:
+      'In development: accounts work; video meetings are built and being tested on phones',
     laptops: 'Laptops (Windows, macOS)',
-    laptopsState: 'Web app planned (Phase 6)',
+    laptopsState: 'Web app in development: video calls work on a test Mac, not online yet',
     developers: 'For developers',
     healthz: 'Health check',
     readyz: 'Readiness check',
     source: 'Source code on GitHub',
-    footer: 'Phase 3 — meetings API. Video calls are not available yet.',
+    footer:
+      'Phases 4 and 6 — video calls are being tested. Calls work only while the video server above is connected.',
     switchLabel: 'Language: English. Switch to Bahasa Indonesia',
   },
   id: {
@@ -72,14 +74,16 @@ const STRINGS: Record<HomeLanguage, Strings> = {
     notSetUp: 'Belum disiapkan',
     apps: 'Aplikasi',
     android: 'Android',
-    androidState: 'Sedang dikembangkan: akun sudah jalan, video meeting menyusul',
+    androidState:
+      'Sedang dikembangkan: akun sudah jalan, video meeting sudah dibuat dan sedang diuji di HP',
     laptops: 'Laptop (Windows, macOS)',
-    laptopsState: 'Versi web direncanakan (Phase 6)',
+    laptopsState: 'Versi web sedang dikembangkan: video call jalan di Mac uji, belum online',
     developers: 'Untuk pengembang',
     healthz: 'Cek kesehatan',
     readyz: 'Cek kesiapan',
     source: 'Kode sumber di GitHub',
-    footer: 'Phase 3 — API meeting. Video call belum tersedia.',
+    footer:
+      'Phase 4 dan 6 — video call sedang diuji. Panggilan hanya jalan kalau server video di atas terhubung.',
     switchLabel: 'Bahasa: Indonesia. Ganti ke English',
   },
 };
