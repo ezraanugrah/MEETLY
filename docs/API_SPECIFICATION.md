@@ -18,6 +18,7 @@ The Meetly API manages accounts, meetings, membership and host controls, and iss
 - A missing or invalid access token answers `401 UNAUTHENTICATED` with `WWW-Authenticate: Bearer`; a guest calling a user-only endpoint gets `403 FORBIDDEN`.
 - Refresh token: opaque random 256-bit string, lifetime **30 days** for users and **24 hours** for guests, rotated on every use. Reuse of an old refresh token revokes the whole family (see [Security](SECURITY.md#3-authentication-and-sessions)).
 - Guests can only use: meeting lookup, join, join-request polling, rejoin, refresh, logout.
+- **Web app** ([ADR 032](adr/032-web-app-and-session-cookie.md)): requests carry `X-Meetly-Client: web`. With it, register, login, Google, guest and refresh set the refresh token as a cookie instead of returning it: `meetly_rt`, `HttpOnly`, `SameSite=Strict`, `Path=/v1/auth`, `Secure` in production, `Max-Age` until it expires. `tokens.refreshToken` is then absent. Refresh and logout take the token from the body when there is one; otherwise they read the cookie, and only with that header (CSRF protection: the API allows no cross-origin requests, so another site cannot send it). Logout clears the cookie. Without the header nothing changes (the Android flow).
 
 ### Errors — RFC 9457 problem details
 
@@ -107,8 +108,8 @@ The app shows its own translated message based on `code`; `detail` is for logs a
 | `POST /auth/login` | public | `{ email, password, deviceLabel? }` | `200 { user, tokens }` | `INVALID_CREDENTIALS`, `RATE_LIMITED` |
 | `POST /auth/google` | public | `{ idToken, deviceLabel? }` | `200 { user, tokens, isNewUser }` | `INVALID_CREDENTIALS` (token not valid for our client id), `RATE_LIMITED` |
 | `POST /auth/guest` | public | `{ displayName }` | `201 { guest, tokens }` | `VALIDATION_FAILED`, `RATE_LIMITED` |
-| `POST /auth/refresh` | public | `{ refreshToken }` | `200 { tokens }` | `UNAUTHENTICATED` (expired, revoked or reused) |
-| `POST /auth/logout` | user/guest | `{ refreshToken }` | `204` | — |
+| `POST /auth/refresh` | public | `{ refreshToken }`, or `{}` with the web app's cookie (§1) | `200 { tokens }` | `UNAUTHENTICATED` (missing, expired, revoked or reused) |
+| `POST /auth/logout` | user/guest | `{ refreshToken }`, or `{}` with the web app's cookie (§1) | `204` (clears the web cookie) | — |
 | `POST /auth/logout-all` | user | — | `204` — revokes every session of the user | — |
 | `POST /auth/password/change` | user | `{ currentPassword, newPassword }` | `204` — revokes other sessions | `INVALID_CREDENTIALS` |
 | `POST /auth/password/forgot` *(Should)* | public | `{ email }` | `202` always (no account enumeration) | `RATE_LIMITED` |

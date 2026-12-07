@@ -1,0 +1,57 @@
+# Web app: lint, type-check, tests (fixtures checked against backend/openapi.yaml), build, audit.
+# Actions are pinned to full commit SHAs, as in backend.yml; Dependabot keeps them current.
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "backend/openapi.yaml", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", "backend/openapi.yaml", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, type-check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install (exact versions from the lockfile)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high

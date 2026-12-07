@@ -318,6 +318,15 @@ paths:
                 - password
                 - displayName
               additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: header
+          name: x-meetly-client
+          required: false
+          description: "`web` from the web app: the refresh token is set as an HttpOnly
+            cookie (`meetly_rt`, path /v1/auth) instead of being returned, and
+            refresh and logout read it from there."
       responses:
         "201":
           description: Default Response
@@ -368,6 +377,8 @@ paths:
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                       refreshToken:
+                        description: "Absent for the web app (`X-Meetly-Client: web`): it is in an
+                          HttpOnly cookie."
                         type: string
                       refreshTokenExpiresAt:
                         type: string
@@ -376,7 +387,6 @@ paths:
                     required:
                       - accessToken
                       - accessTokenExpiresAt
-                      - refreshToken
                       - refreshTokenExpiresAt
                     additionalProperties: false
                 required:
@@ -422,6 +432,15 @@ paths:
                 - email
                 - password
               additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: header
+          name: x-meetly-client
+          required: false
+          description: "`web` from the web app: the refresh token is set as an HttpOnly
+            cookie (`meetly_rt`, path /v1/auth) instead of being returned, and
+            refresh and logout read it from there."
       responses:
         "200":
           description: Default Response
@@ -472,6 +491,8 @@ paths:
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                       refreshToken:
+                        description: "Absent for the web app (`X-Meetly-Client: web`): it is in an
+                          HttpOnly cookie."
                         type: string
                       refreshTokenExpiresAt:
                         type: string
@@ -480,7 +501,6 @@ paths:
                     required:
                       - accessToken
                       - accessTokenExpiresAt
-                      - refreshToken
                       - refreshTokenExpiresAt
                     additionalProperties: false
                 required:
@@ -522,6 +542,15 @@ paths:
               required:
                 - idToken
               additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: header
+          name: x-meetly-client
+          required: false
+          description: "`web` from the web app: the refresh token is set as an HttpOnly
+            cookie (`meetly_rt`, path /v1/auth) instead of being returned, and
+            refresh and logout read it from there."
       responses:
         "200":
           description: Default Response
@@ -572,6 +601,8 @@ paths:
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                       refreshToken:
+                        description: "Absent for the web app (`X-Meetly-Client: web`): it is in an
+                          HttpOnly cookie."
                         type: string
                       refreshTokenExpiresAt:
                         type: string
@@ -580,7 +611,6 @@ paths:
                     required:
                       - accessToken
                       - accessTokenExpiresAt
-                      - refreshToken
                       - refreshTokenExpiresAt
                     additionalProperties: false
                   isNewUser:
@@ -622,6 +652,15 @@ paths:
               required:
                 - displayName
               additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: header
+          name: x-meetly-client
+          required: false
+          description: "`web` from the web app: the refresh token is set as an HttpOnly
+            cookie (`meetly_rt`, path /v1/auth) instead of being returned, and
+            refresh and logout read it from there."
       responses:
         "201":
           description: Default Response
@@ -656,6 +695,8 @@ paths:
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                       refreshToken:
+                        description: "Absent for the web app (`X-Meetly-Client: web`): it is in an
+                          HttpOnly cookie."
                         type: string
                       refreshTokenExpiresAt:
                         type: string
@@ -664,7 +705,6 @@ paths:
                     required:
                       - accessToken
                       - accessTokenExpiresAt
-                      - refreshToken
                       - refreshTokenExpiresAt
                     additionalProperties: false
                 required:
@@ -699,9 +739,16 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 200
-              required:
-                - refreshToken
               additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: header
+          name: x-meetly-client
+          required: false
+          description: "`web` from the web app: the refresh token is set as an HttpOnly
+            cookie (`meetly_rt`, path /v1/auth) instead of being returned, and
+            refresh and logout read it from there."
       responses:
         "200":
           description: Default Response
@@ -720,6 +767,8 @@ paths:
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                       refreshToken:
+                        description: "Absent for the web app (`X-Meetly-Client: web`): it is in an
+                          HttpOnly cookie."
                         type: string
                       refreshTokenExpiresAt:
                         type: string
@@ -728,7 +777,6 @@ paths:
                     required:
                       - accessToken
                       - accessTokenExpiresAt
-                      - refreshToken
                       - refreshTokenExpiresAt
                     additionalProperties: false
                 required:
@@ -762,9 +810,16 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 200
-              required:
-                - refreshToken
               additionalProperties: false
+      parameters:
+        - schema:
+            type: string
+          in: header
+          name: x-meetly-client
+          required: false
+          description: "`web` from the web app: the refresh token is set as an HttpOnly
+            cookie (`meetly_rt`, path /v1/auth) instead of being returned, and
+            refresh and logout read it from there."
       security:
         - accessToken: []
       x-token-types:

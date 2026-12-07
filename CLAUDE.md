@@ -8,7 +8,7 @@ Meetly (*Meet Without Limits*) is an Android-first video conferencing app (Windo
 
 ## Current state
 
-- **Phases 0 and 1 approved (2026-12-04). Phase 2 (accounts and sessions) is in progress.** The owner asked to continue phase by phase until the app is finished ("lanjut sampai app nya selesai"): no approval wait between phases, but every task still needs its criteria, tests, docs and a push. Stop and ask for anything that needs the owner: accounts, paid services, devices, the Google OAuth client.
+- **Phases 0 and 1 approved (2026-12-04). Phase 2 (accounts and sessions) is in progress; Phase 3 (meetings API) is implemented; Phase 6 (web app, `web/`) is in progress: video calls work in the Mac's browser through the local LiveKit server (2026-12-07). Phones need LiveKit Cloud and a hosted web app (decision 10).** The owner asked to continue phase by phase until the app is finished ("lanjut sampai app nya selesai"): no approval wait between phases, but every task still needs its criteria, tests, docs and a push. Stop and ask for anything that needs the owner: accounts, paid services, devices, the Google OAuth client.
 - Every screen and string is bilingual (English and Indonesian) with the language button (`LanguageToggle`) in the header — the owner's request.
 - The plan, versions and decisions are in `docs/`. The roadmap with acceptance criteria per phase is `docs/ROADMAP.md`; status is in `docs/PROGRESS.md`.
 - Built APKs go to `apk/` at the repository root (gitignored) via `./gradlew :app:exportDebugApk` — the owner installs them from there.
@@ -60,6 +60,8 @@ Android (from `android/`, with `export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 | `./gradlew :app:installDebug` | Installs on a connected phone or emulator |
 | `./gradlew :core:data:testDebugUnitTest --tests '*LiveApiSmokeTest' -Pmeetly.liveApiUrl=http://localhost:3000/v1/` | Account flows through the app's network stack against a running backend (creates and deletes a test account) |
 | `python3 scripts/import_material_symbols.py` | Re-imports the Material Symbols listed in the script |
+
+Web app (from `web/`): `npm ci`, `npm run dev` (http://localhost:5173, forwards `/v1` to the API on :3000), `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`; `node scripts/headless-guest.mjs` for real call checks — see `web/README.md`. All web text in `web/src/i18n/en.ts` and `id.ts`; all LiveKit code in `web/src/meeting/`.
 
 Backend (from `backend/`): `npm ci`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run db:migrate`, `npm run openapi` (rewrite `openapi.yaml` after any route change; a test fails otherwise) — see `backend/README.md`.
 

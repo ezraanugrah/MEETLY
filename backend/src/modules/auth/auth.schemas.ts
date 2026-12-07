@@ -49,9 +49,10 @@ export const googleBodySchema = z.strictObject({
 
 export const guestBodySchema = z.strictObject({ displayName: displayNameSchema });
 
-export const refreshBodySchema = z.strictObject({ refreshToken: refreshTokenSchema });
+/** `refreshToken` may be left out only by the web app, whose token is in a cookie (ADR 032). */
+export const refreshBodySchema = z.strictObject({ refreshToken: refreshTokenSchema.optional() });
 
-export const logoutBodySchema = z.strictObject({ refreshToken: refreshTokenSchema });
+export const logoutBodySchema = z.strictObject({ refreshToken: refreshTokenSchema.optional() });
 
 export const changePasswordBodySchema = z.strictObject({
   currentPassword: passwordInput.min(1, { error: 'is required' }),
@@ -73,7 +74,10 @@ export const userSchema = z.object({
 export const tokensSchema = z.object({
   accessToken: z.string(),
   accessTokenExpiresAt: z.iso.datetime(),
-  refreshToken: z.string(),
+  refreshToken: z
+    .string()
+    .optional()
+    .describe('Absent for the web app (`X-Meetly-Client: web`): it is in an HttpOnly cookie.'),
   refreshTokenExpiresAt: z.iso.datetime(),
 });
 

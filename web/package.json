@@ -1,0 +1,47 @@
+{
+  "name": "meetly-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Meetly in the browser: laptops (Windows, macOS) and phones through invite links",
+  "type": "module",
+  "engines": {
+    "node": ">=26.14 <27"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource/plus-jakarta-sans": "5.3.1",
+    "@livekit/components-react": "2.9.26",
+    "livekit-client": "2.26.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tslib": "2.8.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  },
+  "allowScripts": {
+    "fsevents": false
+  }
+}

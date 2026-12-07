@@ -1,0 +1,77 @@
+/*
+ * Design tokens from docs/DESIGN_SYSTEM.md §2–4, the same values as the Android app's theme.
+ * Light by default; dark when the system asks for it (prefers-color-scheme).
+ */
+:root {
+  color-scheme: light dark;
+
+  --primary: #6c4ce6;
+  --on-primary: #ffffff;
+  --primary-container: #eeeafe;
+  --on-primary-container: #24137a;
+  --success: #22a86b;
+  --info: #3e7bf5;
+  --danger: #d63a40;
+  --warning: #e59a1a;
+
+  --background: #ffffff;
+  --surface: #ffffff;
+  --surface-container: #f7f6fc;
+  --outline: #e5e2f0;
+  --text-primary: #1d1b2c;
+  --text-secondary: #6b6880;
+  --text-disabled: #b3b0c2;
+
+  /* Meeting room: always dark. */
+  --room-background: #0f0e13;
+  --room-off: #ff6b70;
+  --room-leave: #d63a40;
+  --room-tile: #24232b;
+  --room-control: #2e2d36;
+  --room-on-control: #ffffff;
+  --room-label: rgb(0 0 0 / 55%);
+  --room-active-speaker: #22a86b;
+
+  --radius-xs: 6px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-full: 9999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --shadow-1: 0 2px 8px rgb(29 27 44 / 8%);
+  --touch-target: 48px;
+
+  --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #a894ff;
+    --on-primary: #22106e;
+    --primary-container: #3a2a8c;
+    --on-primary-container: #e7e1ff;
+    --success: #4fd195;
+    --info: #7fa8ff;
+    --danger: #ff6b70;
+    --warning: #ffc15c;
+
+    --background: #121117;
+    --surface: #1b1a22;
+    --surface-container: #24232d;
+    --outline: #3a3846;
+    --text-primary: #eceaf4;
+    --text-secondary: #a9a6b8;
+    --text-disabled: #5e5b6b;
+
+    --shadow-1: 0 2px 8px rgb(0 0 0 / 40%);
+  }
+}

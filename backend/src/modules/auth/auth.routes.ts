@@ -15,12 +15,18 @@ import {
   registerBodySchema,
   signedInSchema,
   toGuestDto,
-  toTokensDto,
   toUserDto,
 } from './auth.schemas.js';
-import type { AuthService } from './auth.service.js';
+import { type AuthService, unauthenticated } from './auth.service.js';
+import {
+  clearRefreshCookie,
+  webClientHeadersSchema as headers,
+  issueTokens,
+  refreshTokenOf,
+  type WebSessionOptions,
+} from './web-session.js';
 
-export interface AuthRoutesOptions {
+export interface AuthRoutesOptions extends WebSessionOptions {
   authService: AuthService;
   rateLimiter: RateLimiter;
 }
@@ -30,59 +36,70 @@ const noContent = { 204: z.null().describe('No content') };
 /** `/auth/*` (docs/API_SPECIFICATION.md §3). Registered under the `/v1` prefix. */
 export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, options) => {
   const { authService, rateLimiter } = options;
+  const tokensFor = (
+    request: Parameters<typeof issueTokens>[0],
+    reply: Parameters<typeof issueTokens>[1],
+    tokens: Parameters<typeof issueTokens>[2],
+  ) => issueTokens(request, reply, tokens, options);
 
   app.post(
     '/auth/register',
-    { schema: { body: registerBodySchema, response: { 201: signedInSchema } } },
+    { schema: { headers, body: registerBodySchema, response: { 201: signedInSchema } } },
     async (request, reply) => {
       await rateLimiter.consume([
         { rule: RATE_LIMITS.registerPerIp, subject: request.ip },
         { rule: RATE_LIMITS.registerPerEmail, subject: request.body.email },
       ]);
       const { user, tokens } = await authService.register(request.body);
-      return reply.status(201).send({ user: toUserDto(user), tokens: toTokensDto(tokens) });
+      return reply
+        .status(201)
+        .send({ user: toUserDto(user), tokens: tokensFor(request, reply, tokens) });
     },
   );
 
   app.post(
     '/auth/login',
-    { schema: { body: loginBodySchema, response: { 200: signedInSchema } } },
-    async (request) => {
+    { schema: { headers, body: loginBodySchema, response: { 200: signedInSchema } } },
+    async (request, reply) => {
       await rateLimiter.consume([
         { rule: RATE_LIMITS.loginPerIp, subject: request.ip },
         { rule: RATE_LIMITS.loginPerEmail, subject: request.body.email },
       ]);
       const { user, tokens } = await authService.login(request.body);
-      return { user: toUserDto(user), tokens: toTokensDto(tokens) };
+      return { user: toUserDto(user), tokens: tokensFor(request, reply, tokens) };
     },
   );
 
   app.post(
     '/auth/google',
-    { schema: { body: googleBodySchema, response: { 200: googleSignedInSchema } } },
-    async (request) => {
+    { schema: { headers, body: googleBodySchema, response: { 200: googleSignedInSchema } } },
+    async (request, reply) => {
       await rateLimiter.consume([{ rule: RATE_LIMITS.loginPerIp, subject: request.ip }]);
       const { user, tokens, isNewUser } = await authService.google(request.body);
-      return { user: toUserDto(user), tokens: toTokensDto(tokens), isNewUser };
+      return { user: toUserDto(user), tokens: tokensFor(request, reply, tokens), isNewUser };
     },
   );
 
   app.post(
     '/auth/guest',
-    { schema: { body: guestBodySchema, response: { 201: guestSignedInSchema } } },
+    { schema: { headers, body: guestBodySchema, response: { 201: guestSignedInSchema } } },
     async (request, reply) => {
       await rateLimiter.consume([{ rule: RATE_LIMITS.guestPerIp, subject: request.ip }]);
       const { guest, tokens } = await authService.guest(request.body);
-      return reply.status(201).send({ guest: toGuestDto(guest), tokens: toTokensDto(tokens) });
+      return reply
+        .status(201)
+        .send({ guest: toGuestDto(guest), tokens: tokensFor(request, reply, tokens) });
     },
   );
 
   app.post(
     '/auth/refresh',
-    { schema: { body: refreshBodySchema, response: { 200: refreshedSchema } } },
-    async (request) => {
-      const tokens = await authService.refresh(request.body.refreshToken, request.log);
-      return { tokens: toTokensDto(tokens) };
+    { schema: { headers, body: refreshBodySchema, response: { 200: refreshedSchema } } },
+    async (request, reply) => {
+      const refreshToken = refreshTokenOf(request, request.body);
+      if (refreshToken === undefined) throw unauthenticated('A refresh token is required.');
+      const tokens = await authService.refresh(refreshToken, request.log);
+      return { tokens: tokensFor(request, reply, tokens) };
     },
   );
 
@@ -90,10 +107,13 @@ export const authRoutes: FastifyPluginAsyncZod<AuthRoutesOptions> = async (app, 
     '/auth/logout',
     {
       preHandler: app.requireAuth(['user', 'guest']),
-      schema: { body: logoutBodySchema, response: noContent },
+      schema: { headers, body: logoutBodySchema, response: noContent },
     },
     async (request, reply) => {
-      await authService.logout(authOf(request), request.body.refreshToken);
+      const refreshToken = refreshTokenOf(request, request.body);
+      // The web app may have no cookie left (signed out in another tab): nothing to revoke.
+      if (refreshToken !== undefined) await authService.logout(authOf(request), refreshToken);
+      clearRefreshCookie(request, reply, options);
       return reply.status(204).send(null);
     },
   );

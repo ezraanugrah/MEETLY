@@ -1,3 +1,4 @@
+import cookie from '@fastify/cookie';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import {
   serializerCompiler,
@@ -109,6 +110,8 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
 
   app.register(requestIdPlugin);
   app.register(errorHandlerPlugin);
+  // Reads and sets the web app's refresh-token cookie (ADR 032); no other cookies are used.
+  app.register(cookie);
   // Before any route: it documents the routes registered after it (openapi.yaml).
   app.register(openApiPlugin);
 
@@ -200,7 +203,11 @@ export function buildApp(config: AppConfig, deps: AppDeps) {
   app.register(authenticatePlugin, { tokens });
   app.register(
     async (v1) => {
-      v1.register(authRoutes, { authService, rateLimiter });
+      v1.register(authRoutes, {
+        authService,
+        rateLimiter,
+        secureCookies: config.nodeEnv === 'production',
+      });
       v1.register(meRoutes, { meService, rateLimiter });
       v1.register(meetingsRoutes, { meetingsService, rateLimiter });
       v1.register(joinRoutes, { joinService, lobbyService, rateLimiter });

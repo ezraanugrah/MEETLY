@@ -1,0 +1,345 @@
+/* The meeting room: always dark (docs/DESIGN_SYSTEM.md §2, room colors). */
+
+.room {
+  height: 100dvh;
+  background: var(--room-background);
+  color: var(--room-on-control);
+}
+
+.room__frame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.room__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.room__actions {
+  justify-content: flex-end;
+}
+
+.room__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.room__name {
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 12px;
+  color: #c9c6d6;
+}
+
+.room__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.room__timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.room__banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--warning);
+  color: #1d1b2c;
+  font-weight: 600;
+}
+
+.room__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+}
+
+.room__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.room__connecting {
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: #c9c6d6;
+}
+
+.room__controls {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+}
+
+.room__buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.room__toast {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--room-control);
+  color: var(--room-on-control);
+  font-size: 12px;
+}
+
+.room__start-audio {
+  position: fixed;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  z-index: 10;
+}
+
+/* Gallery --------------------------------------------------------------- */
+
+.gallery {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.gallery__grid {
+  flex: 1;
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+  grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+}
+
+@media (width < 640px) {
+  .gallery__grid {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(140px, 1fr);
+    overflow-y: auto;
+  }
+}
+
+.gallery__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font-size: 12px;
+}
+
+.tile {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--room-tile);
+  display: grid;
+  place-items: center;
+  outline: 3px solid transparent;
+  outline-offset: -3px;
+  transition: outline-color 0.15s;
+}
+
+.tile--speaking {
+  outline-color: var(--room-active-speaker);
+}
+
+.tile video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tile__avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 22%, 112px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: clamp(20px, 3vw, 36px);
+  font-weight: 700;
+}
+
+.tile__label {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  max-width: calc(100% - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--room-label);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile__mic-off {
+  display: inline-grid;
+  place-items: center;
+  color: var(--room-off);
+}
+
+.tile__role {
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* Screen share ---------------------------------------------------------- */
+
+.presentation {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+@media (width < 760px) {
+  .presentation {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) 120px;
+  }
+
+  .presentation__strip {
+    grid-auto-flow: column;
+    grid-auto-columns: 160px;
+    overflow-x: auto;
+  }
+}
+
+.presentation__screen {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #000000;
+}
+
+.presentation__screen video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.presentation__strip {
+  display: grid;
+  gap: var(--space-2);
+  grid-auto-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* Waiting room for hosts ------------------------------------------------ */
+
+.lobby {
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-primary);
+  overflow-y: auto;
+}
+
+@media (width < 760px) {
+  .lobby {
+    position: absolute;
+    inset: var(--space-2);
+    width: auto;
+    z-index: 3;
+  }
+}
+
+.lobby__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lobby__head h2 {
+  margin: 0;
+}
+
+.lobby__head .round {
+  background: var(--surface-container);
+  color: var(--text-primary);
+}
+
+.lobby__empty,
+.lobby__count {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.lobby__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.lobby__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-container);
+}
+
+.lobby__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

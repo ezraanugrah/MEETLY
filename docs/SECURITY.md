@@ -47,6 +47,7 @@
 | Access token | JWT, EdDSA (Ed25519), 15 minutes, `iss`/`aud` checked, algorithm fixed on verification (no `alg: none`, no algorithm switching) |
 | Refresh token | 256-bit random, stored as SHA-256 hash, rotated on each use; reuse of an old token revokes the whole family and is logged as a security event |
 | Lifetimes | Users 30 days (sliding with rotation); guests 24 hours, not renewable beyond that |
+| Web app session | The refresh token is an `HttpOnly`, `SameSite=Strict` cookie on `/v1/auth` (`Secure` in production), set only for requests with `X-Meetly-Client: web`; page scripts never see it, and the access token lives in memory only. Refresh and logout read the cookie only with that header: the API sends no CORS headers, so a page on another site cannot add it (CSRF). The web app never runs two refreshes at once, in a tab or across tabs (Web Locks), so reuse detection does not end a legitimate session ([ADR 032](adr/032-web-app-and-session-cookie.md)) |
 | Google sign-in | ID token verified server-side: signature, `aud` = our client id, `iss`, `exp`, `email_verified` |
 | Account enumeration | Login and password-reset responses do not reveal whether an email exists; registration does (unavoidable) but is rate-limited |
 | Logout | Revokes the refresh token family; "Sign out of all devices" revokes every family. Access tokens are not checked against the database, so one stays valid until it expires (at most 15 minutes) |

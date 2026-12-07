@@ -2,7 +2,7 @@
 
 **Meet Without Limits.** A video meeting app for Android phones — and, through a web app, for Windows and Mac laptops — that combines the simplicity of Google Meet with the meeting controls of Zoom, built to be light on data and battery, private by default, and free of advertisements.
 
-> **Status: Phase 2 — accounts and sessions (in progress).** Create an account, sign in with email, stay signed in, edit your profile, change your password and delete your account — in the Android app, against the live API on Vercel. Google sign-in waits for its OAuth client. **Meetings and video calls are not built yet** (Phase 3–4). Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: Phase 6 — web app for laptops (in progress).** Video calls work in the web app on a Mac: start a meeting, share the `/j/<meeting ID>` link, admit people from the waiting room, talk with video and audio through LiveKit, end the meeting for everyone (checked with a real local LiveKit server on 2026-12-07). Not online yet: a phone joining through the link needs LiveKit Cloud and a hosted web app (decision 10). The Android app has accounts and sessions; its meeting screens come in Phase 4. Live status: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## What the first release (MVP) will do
 
@@ -23,7 +23,7 @@ Recording, AI summaries, breakout rooms and screen sharing come in later phases 
 | Part | Stack |
 |---|---|
 | Android app | Kotlin, Jetpack Compose (Material 3), MVVM + Clean Architecture, Hilt, LiveKit Android SDK (WebRTC) |
-| Laptop app (Phase 6, proposed) | Web app in the browser (Windows, macOS): React, TypeScript, LiveKit JS SDK |
+| Laptop app (Phase 6) | Web app in the browser (Windows, macOS): React, TypeScript, Vite, LiveKit JS SDK |
 | Backend | Node.js 26 LTS, TypeScript, Fastify, Prisma, PostgreSQL 18 |
 | Real-time media | LiveKit SFU (local dev server and LiveKit Cloud's free plan for development; self-hosted or Cloud for the pilot) |
 | Version control & CI | GitHub, GitHub Actions |
@@ -80,6 +80,18 @@ npm run db:deploy && npm run dev  # http://localhost:3000/healthz
 ```
 
 Details: [backend/README.md](backend/README.md).
+
+**Web app** (needs the backend above and the local LiveKit server)
+
+```sh
+cd backend && livekit-server --dev --bind 127.0.0.1 --config livekit-dev.yaml   # LiveKit on :7880
+cd web
+npm ci
+npm run dev                       # http://localhost:5173 (forwards /v1 to the API on :3000)
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+Details: [web/README.md](web/README.md).
 
 ## Principles
 

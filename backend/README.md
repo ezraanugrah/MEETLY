@@ -78,6 +78,8 @@ Phase 2 adds accounts and sessions under `/v1` ([API §3–4](../docs/API_SPECIF
 | `POST /v1/auth/password/change` | user | Change the password; ends the other sessions |
 | `GET` / `PATCH` / `DELETE /v1/me` | user | Read, edit (display name, avatar URL) or delete the account |
 
+The web app sends `X-Meetly-Client: web`. Then the refresh token is set as an `HttpOnly`, `SameSite=Strict` cookie (`meetly_rt`, path `/v1/auth`, `Secure` in production) instead of being returned, and refresh and logout read it from there, only with that header ([ADR 032](../docs/adr/032-web-app-and-session-cookie.md), `src/modules/auth/web-session.ts`). Without the header nothing changes.
+
 Phase 3 adds meetings, joining, LiveKit tokens, host controls and LiveKit webhooks ([API §5–8](../docs/API_SPECIFICATION.md#5-meeting-endpoints)):
 
 | Route | Auth | What it does |

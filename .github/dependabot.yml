@@ -24,6 +24,14 @@ updates:
       - dependency-name: "@prisma/*"
         update-types: ["version-update:semver-major"]
 
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
