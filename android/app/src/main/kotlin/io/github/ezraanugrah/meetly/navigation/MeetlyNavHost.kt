@@ -15,6 +15,8 @@ import io.github.ezraanugrah.meetly.feature.auth.RegisterRoute
 import io.github.ezraanugrah.meetly.feature.auth.SignInRoute
 import io.github.ezraanugrah.meetly.feature.auth.WelcomeScreen
 import io.github.ezraanugrah.meetly.feature.home.HomeRoute
+import io.github.ezraanugrah.meetly.feature.meeting.JoinMeetingScreen
+import io.github.ezraanugrah.meetly.feature.meeting.MeetingRoute
 import io.github.ezraanugrah.meetly.feature.onboarding.OnboardingScreen
 import io.github.ezraanugrah.meetly.feature.settings.ChangePasswordRoute
 import io.github.ezraanugrah.meetly.feature.settings.ProfileRoute
@@ -32,6 +34,11 @@ import kotlin.reflect.KClass
 
 @Serializable data object HomeDestination
 
+@Serializable data object JoinMeetingDestination
+
+/** A meeting: [code] is the meeting ID's digits; null creates a new instant meeting. */
+@Serializable data class MeetingDestination(val code: String? = null)
+
 @Serializable data object ProfileDestination
 
 @Serializable data object ChangePasswordDestination
@@ -41,6 +48,8 @@ import kotlin.reflect.KClass
 /** Screens that need a signed-in account. Everything else is the signed-out area. */
 private val signedInArea: List<KClass<*>> = listOf(
     HomeDestination::class,
+    JoinMeetingDestination::class,
+    MeetingDestination::class,
     ProfileDestination::class,
     ChangePasswordDestination::class,
     DesignCatalogDestination::class,
@@ -112,7 +121,24 @@ fun MeetlyNavHost(
             )
         }
         composable<HomeDestination> {
-            HomeRoute(onOpenProfile = { navController.navigate(ProfileDestination) { launchSingleTop = true } })
+            HomeRoute(
+                onOpenProfile = { navController.navigate(ProfileDestination) { launchSingleTop = true } },
+                onNewMeeting = { navController.navigate(MeetingDestination(code = null)) { launchSingleTop = true } },
+                onJoinMeeting = { navController.navigate(JoinMeetingDestination) { launchSingleTop = true } },
+            )
+        }
+        composable<JoinMeetingDestination> {
+            JoinMeetingScreen(
+                onBack = { navController.popBackStack() },
+                onContinue = { code ->
+                    navController.navigate(MeetingDestination(code)) {
+                        popUpTo(JoinMeetingDestination) { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<MeetingDestination> {
+            MeetingRoute(onClose = { navController.popBackStack(HomeDestination, inclusive = false) })
         }
         composable<ProfileDestination> {
             ProfileRoute(

@@ -8,11 +8,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.ezraanugrah.meetly.core.data.DefaultAccountRepository
 import io.github.ezraanugrah.meetly.core.data.DefaultAuthRepository
+import io.github.ezraanugrah.meetly.core.data.DefaultMeetingRepository
 import io.github.ezraanugrah.meetly.core.data.DefaultPreferencesRepository
 import io.github.ezraanugrah.meetly.core.data.DeviceLabel
 import io.github.ezraanugrah.meetly.core.data.SessionTokenStore
 import io.github.ezraanugrah.meetly.core.domain.AccountRepository
 import io.github.ezraanugrah.meetly.core.domain.AuthRepository
+import io.github.ezraanugrah.meetly.core.domain.MeetingRepository
 import io.github.ezraanugrah.meetly.core.domain.PreferencesRepository
 import io.github.ezraanugrah.meetly.core.network.TokenStore
 
@@ -24,6 +26,9 @@ interface DataModule {
 
     @Binds
     fun bindAccountRepository(repository: DefaultAccountRepository): AccountRepository
+
+    @Binds
+    fun bindMeetingRepository(repository: DefaultMeetingRepository): MeetingRepository
 
     @Binds
     fun bindPreferencesRepository(repository: DefaultPreferencesRepository): PreferencesRepository

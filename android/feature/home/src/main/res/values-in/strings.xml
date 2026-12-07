@@ -21,7 +21,7 @@
     <string name="home_nav_home">Beranda</string>
     <string name="home_nav_meetings">Rapat</string>
     <string name="home_nav_profile">Profil</string>
-    <string name="home_meetings_coming_soon">Fitur rapat hadir di update berikutnya. Akun kamu sudah siap!</string>
+    <string name="home_meetings_coming_soon">Bagian ini hadir di update berikutnya.</string>
     <string name="home_no_meetings_title">Belum ada rapat mendatang</string>
     <string name="home_no_meetings_body">Rapat yang kamu jadwalkan akan muncul di sini.</string>
     <string name="home_open_profile">Buka profil kamu</string>

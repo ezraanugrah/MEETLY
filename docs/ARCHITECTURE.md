@@ -84,11 +84,11 @@ flowchart TB
 | `:app` | `Application`, single `MainActivity`, navigation graph, Hilt setup, build variants |
 | `:build-logic` | Gradle convention plugins (Android library, Compose, Hilt, feature) so every module is configured the same way |
 | `:core:model` | Plain Kotlin models (User, Meeting, Member, ParticipantState, ChatMessage) |
-| `:core:domain` | Use cases and repository interfaces |
+| `:core:domain` | Use cases and repository interfaces; the `MeetingSession` interface and its call state (plain Kotlin, [ADR 033](adr/033-android-calls-livekit.md)) |
 | `:core:data` | Repository implementations |
 | `:core:network` | Retrofit service, DTOs, auth interceptor, token-refresh authenticator, problem-details parsing |
 | `:core:datastore` | Encrypted session store (Tink + Android Keystore), user preferences (language, theme, defaults) |
-| `:core:rtc` | `MeetingSession` interface, LiveKit implementation, ongoing-call foreground service, audio routing |
+| `:core:rtc` | `LiveKitMeetingSession` (the only LiveKit code), `ParticipantVideo` renderer, ongoing-call foreground service, audio routing |
 | `:core:designsystem` | Theme, tokens, components from [Design System](DESIGN_SYSTEM.md), debug Design Catalog |
 | `:core:ui` | Shared screen pieces (error views, permission rationale, formatters) |
 | `:core:testing` | Fakes (including `FakeMeetingSession`), test rules, fixtures |
@@ -103,7 +103,7 @@ Features depend on `core` modules, never on each other; navigation between featu
 
 ### 4.3 Real-time layer: `MeetingSession`
 
-All LiveKit code lives behind one interface in `:core:rtc`:
+All LiveKit code lives behind one interface. Since [ADR 033](adr/033-android-calls-livekit.md) the interface is plain Kotlin in `:core:domain` and the LiveKit implementation is in `:core:rtc`. The sketch below is the plan; the implemented interface (Phase 4) has no chat or control events yet, which come with Phase 5:
 
 ```kotlin
 interface MeetingSession {
@@ -157,7 +157,7 @@ Checked on 2026-12-04 against official sources (Google Maven and developer.andro
 | KSP | 2.3.15 | Needed by Hilt (kapt does not work with AGP 9 built-in Kotlin) |
 | Compose BOM | 2026.12.00 (Compose UI 1.13.1, Material 3 1.5.0) | Requires compileSdk 37 (minor ≥ 1) and AGP ≥ 9.3.1 |
 | compileSdk / targetSdk / minSdk | 37 / 36 / 26 | Google Play has required target 36 for new apps and updates since 2026-08-31; libraries need min 23; 26 chosen for simpler APIs |
-| LiveKit Android SDK | `io.livekit:livekit-android` 2.31.0 | Built by LiveKit with AGP 8.7 / Kotlin 1.9 / SDK 35 — compatibility with our toolchain is checked in an early Phase 4 spike. Needs the JitPack repository (for `audioswitch`), restricted by content filter to that one group |
+| LiveKit Android SDK | `io.livekit:livekit-android` 2.31.0 | Built by LiveKit with AGP 8.7 / Kotlin 1.9 / SDK 35. **Checked in the Phase 4 spike (2026-12-07):** compiles, passes lint and runs its tests with AGP 9.5.3, Kotlin 2.5.0 and compile SDK 37, with no workaround ([ADR 033](adr/033-android-calls-livekit.md)). Needs JitPack for `audioswitch`, limited with `exclusiveContent` to that one group |
 | LiveKit Compose components | 2.4.2 (optional) | Pins old dependency versions; used only if the Phase 4 spike shows it works cleanly, otherwise we wrap the SDK's renderer ourselves |
 | Hilt / androidx.hilt | 2.61 / 1.4.0 | Hilt Gradle plugin 2.59+ requires AGP 9 |
 | Navigation Compose | 2.10.2 | |
@@ -369,6 +369,7 @@ Configuration for every environment comes from environment variables; `.env.exam
 | 030 | LiveKit webhooks: signature checked on the raw body in the gateway file; event id claimed first and released on failure (each event applied once); decisions read the database as it is now; live from the first admitted `participant_joined` (not `room_started`), `room_finished` ends only a live meeting that went live before it; anyone not admitted is removed again on `participant_joined`; aborted connections are not attendance; a co-host in the call becomes host only when the host leaves with Leave ([adr/030](adr/030-livekit-webhooks.md)) | NFR-REL-03; closes ADR 029's token gap for full connections; the room exists before anyone is in it | Live on `room_started`, recording ids after applying, promoting on any disconnect, a room-id column |
 | 031 | Cleanup job: unstarted meetings end after 24 h, live meetings end only when LiveKit reports the room empty or gone after 15 quiet minutes (`ended_at` = last known activity), waiting requests expire, retention deletes per Database §7; every step idempotent so no lock; hourly in the server, daily on Vercel Cron with `CRON_SECRET`. `openapi.yaml` generated from the zod route schemas and checked by tests, which also validate every response ([adr/031](adr/031-cleanup-and-openapi.md)) | Retention must actually happen; a lost webhook must not leave a meeting live; Vercel has no long-running process; one source of truth for the API contract | Advisory lock, database-side schedulers, cleaning only on read, hand-written OpenAPI |
 | 032 | Web app (`web/`, React 19 + TypeScript 7 + Vite 8, all LiveKit code in `web/src/meeting/`, same room settings as Android) and its session: with `X-Meetly-Client: web` the API sets the refresh token as an `HttpOnly`, `SameSite=Strict` cookie on `/v1/auth` (`Secure` in production) instead of returning it, and refresh and logout read it only with that header (CSRF: no CORS, so other sites cannot send it); access token in memory; refreshes serialised in the tab and across tabs (Web Locks) because reuse ends the session; page and `/v1` on one origin ([adr/032](adr/032-web-app-and-session-cookie.md)) | Laptops and invite links without an installer; page scripts must never read the refresh token; Android flow unchanged | Token in `localStorage`, double-submit CSRF token, `SameSite=Lax`, LiveKit's prebuilt `VideoConference`, `openapi-typescript` (needs TS 5) |
+| 033 | Android calls: LiveKit Android SDK 2.31.0 in `:core:rtc` only, JitPack limited to `audioswitch` with `exclusiveContent`; no LiveKit components library, our own `ParticipantVideo` around `TextureViewRenderer` (adaptive stream watches the view); `MeetingSession` plain Kotlin in `:core:domain` so the JVM fake and view models need no LiveKit; explicit room settings as ADR 015; ongoing-call service typed by the granted permissions; one view model per meeting from pre-join to after it | R3 resolved without downgrades; tests stay plain JVM; design system keeps the owner's look | LiveKit components; interface in `:core:rtc` with an Android test module; open JitPack |
 
 Each ADR gets its own short file under `docs/adr/` when it is first implemented or changed.
 
@@ -378,7 +379,7 @@ Each ADR gets its own short file under `docs/adr/` when it is first implemented 
 |---|---|---|---|---|
 | R1 | Android Studio is phasing out Intel Macs; the emulator is slow with live video; 16 GB RAM is tight with Studio + emulator + backend | High | Medium | Use physical phones for media tests; keep the emulator for UI; Gradle memory tuned; plan for an Apple Silicon machine in the medium term |
 | R2 | Default JDK 13 breaks Gradle builds | High | Certain until fixed | Install JDK 21, set the Gradle JVM explicitly (Phase 1, task 1) |
-| R3 | LiveKit Android SDK built against older AGP/Kotlin/SDK; components library pins old versions; JitPack dependency | High | Medium | Phase 4 starts with a spike on a real device before building screens; JitPack restricted to one group; fallback to our own renderer wrapper |
+| R3 | LiveKit Android SDK built against older AGP/Kotlin/SDK; components library pins old versions; JitPack dependency | High | Medium | Phase 4 starts with a spike on a real device before building screens; JitPack restricted to one group; fallback to our own renderer wrapper. **2026-12-07:** the build part is resolved (SDK 2.31.0 builds and passes lint with our toolchain); the components library is not used, our own renderer wrapper is (ADR 033); the real-device check is open |
 | R4 | Data usage too high on mobile plans | High | Medium if defaults are kept | ADR-015 settings; measure in tests (NFR-PERF-04) |
 | R5 | Not enough devices to test 10 participants | Medium | High | `lk perf load-test` for simulated publishers, LiveKit's web example in browsers, 2–3 physical phones, friends for one live session |
 | R6 | Phone makers' battery savers (common in Indonesia: Xiaomi, OPPO, vivo, Samsung) kill background calls | Medium | Medium | Foreground service with proper types; test on at least one such phone; in-app help for battery settings |

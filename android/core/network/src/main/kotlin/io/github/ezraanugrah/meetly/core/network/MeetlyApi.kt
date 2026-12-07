@@ -1,11 +1,16 @@
 package io.github.ezraanugrah.meetly.core.network
 
 import io.github.ezraanugrah.meetly.core.network.model.ChangePasswordRequest
+import io.github.ezraanugrah.meetly.core.network.model.CreateMeetingRequest
 import io.github.ezraanugrah.meetly.core.network.model.DeleteMeRequest
 import io.github.ezraanugrah.meetly.core.network.model.GuestRequest
 import io.github.ezraanugrah.meetly.core.network.model.GuestSignedInDto
+import io.github.ezraanugrah.meetly.core.network.model.JoinMeetingRequest
+import io.github.ezraanugrah.meetly.core.network.model.JoinRequestPollDto
+import io.github.ezraanugrah.meetly.core.network.model.JoinResponseDto
 import io.github.ezraanugrah.meetly.core.network.model.LoginRequest
 import io.github.ezraanugrah.meetly.core.network.model.LogoutRequest
+import io.github.ezraanugrah.meetly.core.network.model.MeetingDto
 import io.github.ezraanugrah.meetly.core.network.model.RefreshRequest
 import io.github.ezraanugrah.meetly.core.network.model.RefreshedDto
 import io.github.ezraanugrah.meetly.core.network.model.RegisterRequest
@@ -16,8 +21,10 @@ import retrofit2.Call
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.HTTP
+import retrofit2.http.DELETE
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 
 /** Marks an endpoint that is called without an access token. */
 @Target(AnnotationTarget.FUNCTION)
@@ -55,6 +62,21 @@ interface MeetlyApi {
 
     @HTTP(method = "DELETE", path = "me", hasBody = true)
     suspend fun deleteMe(@Body body: DeleteMeRequest)
+
+    @POST("meetings")
+    suspend fun createMeeting(@Body body: CreateMeetingRequest): MeetingDto
+
+    @POST("meetings/join")
+    suspend fun joinMeeting(@Body body: JoinMeetingRequest): JoinResponseDto
+
+    @GET("join-requests/{requestId}")
+    suspend fun pollJoinRequest(@Path("requestId") requestId: String): JoinRequestPollDto
+
+    @DELETE("join-requests/{requestId}")
+    suspend fun cancelJoinRequest(@Path("requestId") requestId: String)
+
+    @POST("meetings/{meetingId}/end")
+    suspend fun endMeeting(@Path("meetingId") meetingId: String)
 }
 
 /**

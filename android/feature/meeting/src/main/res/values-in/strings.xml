@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gabung dengan ID -->
+    <string name="meeting_join_title">Gabung rapat</string>
+    <string name="meeting_join_body">Masukkan ID rapat yang dibagikan host ke kamu.</string>
+    <string name="meeting_join_invalid">Masukkan ID rapat 10 digit.</string>
+    <string name="meeting_continue">Lanjut</string>
+    <string name="meeting_back">Kembali</string>
+
+    <!-- Rapat baru -->
+    <string name="meeting_creating">Membuat rapatmu…</string>
+    <string name="meeting_create_failed">Rapat tidak bisa dibuat</string>
+    <string name="meeting_retry">Coba lagi</string>
+
+    <!-- Sebelum bergabung -->
+    <string name="meeting_prejoin_title">Siap bergabung?</string>
+    <string name="meeting_prejoin_new_title">Rapatmu sudah siap</string>
+    <string name="meeting_id">ID rapat %1$s</string>
+    <string name="meeting_share">Bagikan</string>
+    <string name="meeting_copy_id">Salin ID</string>
+    <string name="meeting_id_copied">ID rapat disalin</string>
+    <string name="meeting_share_text">Ikut rapat Meetly saya. ID rapat: %1$s</string>
+    <string name="meeting_share_chooser">Bagikan ID rapat</string>
+    <string name="meeting_camera_off_preview">Kamera mati</string>
+    <string name="meeting_microphone">Mikrofon</string>
+    <string name="meeting_camera">Kamera</string>
+    <string name="meeting_permissions_off">Akses kamera atau mikrofon mati. Kamu tetap bisa bergabung, dan mengizinkannya nanti di Pengaturan.</string>
+    <string name="meeting_password">Kata sandi rapat</string>
+    <string name="meeting_join_now">Gabung sekarang</string>
+    <string name="meeting_start">Mulai rapat</string>
+
+    <!-- Ruang tunggu -->
+    <string name="meeting_waiting_title">Menunggu host mengizinkan kamu masuk</string>
+    <string name="meeting_waiting_body">Kamu akan langsung masuk begitu host mengizinkan.</string>
+    <string name="meeting_cancel">Batal</string>
+    <string name="meeting_denied_title">Host tidak mengizinkan kamu masuk</string>
+    <string name="meeting_denied_body">Kamu bisa minta lagi beberapa menit lagi.</string>
+    <string name="meeting_expired_title">Tidak ada yang mengizinkan kamu masuk</string>
+    <string name="meeting_expired_body">Waktu permintaanmu habis. Kamu bisa minta lagi.</string>
+    <string name="meeting_ask_again">Minta lagi</string>
+
+    <!-- Setelah rapat -->
+    <string name="meeting_ended_left">Kamu keluar dari rapat</string>
+    <string name="meeting_ended_by_host">Rapat sudah berakhir</string>
+    <string name="meeting_ended_removed">Kamu dikeluarkan dari rapat</string>
+    <string name="meeting_ended_connection">Koneksi terputus</string>
+    <string name="meeting_ended_connection_body">Meetly tidak bisa tersambung lagi. Periksa internetmu lalu gabung lagi.</string>
+    <string name="meeting_ended_failed">Tidak bisa terhubung ke rapat</string>
+    <string name="meeting_ended_failed_body">Periksa internetmu lalu coba lagi.</string>
+    <string name="meeting_rejoin">Gabung lagi</string>
+    <string name="meeting_home">Kembali ke beranda</string>
+
+    <!-- Ruang rapat -->
+    <string name="meeting_connecting">Menghubungkan…</string>
+    <string name="meeting_reconnecting">Menghubungkan ulang…</string>
+    <plurals name="meeting_people">
+        <item quantity="other">%d orang</item>
+    </plurals>
+    <string name="meeting_status">%1$s · %2$s</string>
+    <string name="meeting_you">%1$s (kamu)</string>
+    <string name="meeting_control_mic">Mik</string>
+    <string name="meeting_control_camera">Kamera</string>
+    <string name="meeting_control_switch">Balik</string>
+    <string name="meeting_control_audio">Audio</string>
+    <string name="meeting_control_share">Bagikan</string>
+    <string name="meeting_mic_turn_off">Matikan mikrofon</string>
+    <string name="meeting_mic_turn_on">Nyalakan mikrofon</string>
+    <string name="meeting_camera_turn_off">Matikan kamera</string>
+    <string name="meeting_camera_turn_on">Nyalakan kamera</string>
+    <string name="meeting_switch_camera">Ganti kamera depan atau belakang</string>
+    <string name="meeting_audio_output">Keluaran audio</string>
+    <string name="meeting_share_screen">Bagikan layar</string>
+    <string name="meeting_layout_gallery">Tampilan galeri</string>
+    <string name="meeting_layout_speaker">Tampilan pembicara</string>
+    <string name="meeting_pin">Sematkan %1$s</string>
+    <string name="meeting_unpin">Lepas sematan</string>
+    <string name="meeting_audio_speaker">Pengeras suara</string>
+    <string name="meeting_audio_earpiece">Speaker telepon</string>
+    <string name="meeting_audio_wired">Headset kabel</string>
+    <string name="meeting_audio_bluetooth">Bluetooth</string>
+    <string name="meeting_leave_title">Keluar dari rapat?</string>
+    <string name="meeting_leave_body">Rapat tetap berjalan untuk yang lain.</string>
+    <string name="meeting_leave_body_host">Kamu bisa keluar dan membiarkan yang lain lanjut, atau mengakhiri rapat untuk semua.</string>
+    <string name="meeting_leave">Keluar</string>
+    <string name="meeting_end_for_everyone">Akhiri untuk semua</string>
+    <string name="meeting_stay">Tetap di sini</string>
+</resources>

@@ -43,10 +43,12 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.domain)
     implementation(projects.core.data)
+    implementation(projects.core.rtc)
     implementation(projects.feature.onboarding)
     implementation(projects.feature.auth)
     implementation(projects.feature.home)
     implementation(projects.feature.settings)
+    implementation(projects.feature.meeting)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

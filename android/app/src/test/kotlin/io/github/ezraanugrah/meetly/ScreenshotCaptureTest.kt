@@ -128,11 +128,11 @@ class ScreenshotCaptureTest {
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
-    fun homeLight() = capture("home-en-light", dark = false) { HomeScreen(previewHomeState(), onOpenProfile = {}) }
+    fun homeLight() = capture("home-en-light", dark = false) { HomeScreen(previewHomeState(), onOpenProfile = {}, onNewMeeting = {}, onJoinMeeting = {}) }
 
     @Test
     @Config(sdk = [35], qualifiers = "in-w411dp-h891dp-xxhdpi")
-    fun homeIndonesianDark() = capture("home-id-dark", dark = true) { HomeScreen(previewHomeState(), onOpenProfile = {}) }
+    fun homeIndonesianDark() = capture("home-id-dark", dark = true) { HomeScreen(previewHomeState(), onOpenProfile = {}, onNewMeeting = {}, onJoinMeeting = {}) }
 
     @Test
     @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")

@@ -40,5 +40,27 @@ sealed interface AppError {
     /** The server lacks a setting for this feature (e.g. Google sign-in not set up yet). */
     data object NotConfigured : AppError
 
+    // Joining a meeting (docs/API_SPECIFICATION.md §6).
+    data object MeetingNotFound : AppError
+
+    /** Ended or cancelled. */
+    data object MeetingEnded : AppError
+
+    data object MeetingFull : AppError
+
+    data object MeetingLocked : AppError
+
+    data object PasswordRequired : AppError
+
+    data object PasswordInvalid : AppError
+
+    /** The host denied the request; asking again is possible a few minutes later. */
+    data object JoinDenied : AppError
+
+    data object RemovedFromMeeting : AppError
+
+    /** The meeting server cannot be reached, or is not set up on this API yet. */
+    data object CallServiceUnavailable : AppError
+
     data class Unexpected(val code: String?, val status: Int?) : AppError
 }

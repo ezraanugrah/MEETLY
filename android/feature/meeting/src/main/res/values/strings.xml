@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Join by ID -->
+    <string name="meeting_join_title">Join a meeting</string>
+    <string name="meeting_join_body">Enter the meeting ID the host shared with you.</string>
+    <string name="meeting_join_invalid">Enter the 10-digit meeting ID.</string>
+    <string name="meeting_continue">Continue</string>
+    <string name="meeting_back">Back</string>
+
+    <!-- New meeting -->
+    <string name="meeting_creating">Creating your meeting…</string>
+    <string name="meeting_create_failed">Couldn\'t create the meeting</string>
+    <string name="meeting_retry">Try again</string>
+
+    <!-- Pre-join -->
+    <string name="meeting_prejoin_title">Ready to join?</string>
+    <string name="meeting_prejoin_new_title">Your meeting is ready</string>
+    <string name="meeting_id">Meeting ID %1$s</string>
+    <string name="meeting_share">Share</string>
+    <string name="meeting_copy_id">Copy ID</string>
+    <string name="meeting_id_copied">Meeting ID copied</string>
+    <string name="meeting_share_text">Join my Meetly meeting. Meeting ID: %1$s</string>
+    <string name="meeting_share_chooser">Share meeting ID</string>
+    <string name="meeting_camera_off_preview">Camera is off</string>
+    <string name="meeting_microphone">Microphone</string>
+    <string name="meeting_camera">Camera</string>
+    <string name="meeting_permissions_off">Camera or microphone access is off. You can still join, and allow it later in Settings.</string>
+    <string name="meeting_password">Meeting password</string>
+    <string name="meeting_join_now">Join now</string>
+    <string name="meeting_start">Start meeting</string>
+
+    <!-- Waiting room -->
+    <string name="meeting_waiting_title">Waiting for the host to let you in</string>
+    <string name="meeting_waiting_body">You\'ll go in as soon as the host admits you.</string>
+    <string name="meeting_cancel">Cancel</string>
+    <string name="meeting_denied_title">The host didn\'t let you in</string>
+    <string name="meeting_denied_body">You can ask again in a few minutes.</string>
+    <string name="meeting_expired_title">Nobody let you in</string>
+    <string name="meeting_expired_body">The request ran out of time. You can ask again.</string>
+    <string name="meeting_ask_again">Ask again</string>
+
+    <!-- After the meeting -->
+    <string name="meeting_ended_left">You left the meeting</string>
+    <string name="meeting_ended_by_host">The meeting has ended</string>
+    <string name="meeting_ended_removed">You were removed from the meeting</string>
+    <string name="meeting_ended_connection">Connection lost</string>
+    <string name="meeting_ended_connection_body">Meetly couldn\'t reconnect. Check your internet and rejoin.</string>
+    <string name="meeting_ended_failed">Couldn\'t connect to the meeting</string>
+    <string name="meeting_ended_failed_body">Check your internet and try again.</string>
+    <string name="meeting_rejoin">Rejoin</string>
+    <string name="meeting_home">Back to home</string>
+
+    <!-- Room -->
+    <string name="meeting_connecting">Connecting…</string>
+    <string name="meeting_reconnecting">Reconnecting…</string>
+    <plurals name="meeting_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <string name="meeting_status">%1$s · %2$s</string>
+    <string name="meeting_you">%1$s (you)</string>
+    <string name="meeting_control_mic">Mic</string>
+    <string name="meeting_control_camera">Camera</string>
+    <string name="meeting_control_switch">Flip</string>
+    <string name="meeting_control_audio">Audio</string>
+    <string name="meeting_control_share">Share</string>
+    <string name="meeting_mic_turn_off">Turn microphone off</string>
+    <string name="meeting_mic_turn_on">Turn microphone on</string>
+    <string name="meeting_camera_turn_off">Turn camera off</string>
+    <string name="meeting_camera_turn_on">Turn camera on</string>
+    <string name="meeting_switch_camera">Switch camera</string>
+    <string name="meeting_audio_output">Audio output</string>
+    <string name="meeting_share_screen">Share screen</string>
+    <string name="meeting_layout_gallery">Gallery view</string>
+    <string name="meeting_layout_speaker">Speaker view</string>
+    <string name="meeting_pin">Pin %1$s</string>
+    <string name="meeting_unpin">Unpin</string>
+    <string name="meeting_audio_speaker">Speaker</string>
+    <string name="meeting_audio_earpiece">Phone earpiece</string>
+    <string name="meeting_audio_wired">Wired headset</string>
+    <string name="meeting_audio_bluetooth">Bluetooth</string>
+    <string name="meeting_leave_title">Leave the meeting?</string>
+    <string name="meeting_leave_body">The meeting goes on for the others.</string>
+    <string name="meeting_leave_body_host">You can leave and let the others carry on, or end the meeting for everyone.</string>
+    <string name="meeting_leave">Leave</string>
+    <string name="meeting_end_for_everyone">End for everyone</string>
+    <string name="meeting_stay">Stay</string>
+</resources>

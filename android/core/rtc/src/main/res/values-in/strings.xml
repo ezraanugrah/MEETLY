@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rtc_channel_name">Panggilan berlangsung</string>
+    <string name="rtc_notification_title">Panggilan Meetly sedang berlangsung</string>
+    <string name="rtc_notification_text">Ketuk untuk kembali ke rapat</string>
+</resources>

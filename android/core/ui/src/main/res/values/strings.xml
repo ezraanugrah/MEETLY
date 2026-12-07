@@ -14,6 +14,15 @@
     <string name="ui_error_reauthentication">For your security, sign in again, then try again within 10 minutes.</string>
     <string name="ui_error_not_configured">This feature isn\'t available yet.</string>
     <string name="ui_error_unexpected">Something went wrong. Please try again.</string>
+    <string name="ui_error_meeting_not_found">We couldn\'t find a meeting with this ID. Check it and try again.</string>
+    <string name="ui_error_meeting_ended">This meeting has ended.</string>
+    <string name="ui_error_meeting_full">This meeting is full.</string>
+    <string name="ui_error_meeting_locked">The host has locked this meeting.</string>
+    <string name="ui_error_password_required">This meeting needs a password.</string>
+    <string name="ui_error_password_invalid">The meeting password is incorrect.</string>
+    <string name="ui_error_join_denied">The host didn\'t let you in. You can ask again in a few minutes.</string>
+    <string name="ui_error_removed">You were removed from this meeting.</string>
+    <string name="ui_error_call_unavailable">Video calls are unavailable right now. Try again in a moment.</string>
 
     <string name="ui_field_required">Required</string>
     <string name="ui_field_invalid_email">Enter a valid email address</string>

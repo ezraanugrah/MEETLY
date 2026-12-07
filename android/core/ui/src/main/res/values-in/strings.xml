@@ -13,6 +13,15 @@
     <string name="ui_error_reauthentication">Demi keamanan, masuk lagi, lalu coba dalam 10 menit.</string>
     <string name="ui_error_not_configured">Fitur ini belum tersedia.</string>
     <string name="ui_error_unexpected">Terjadi kesalahan. Silakan coba lagi.</string>
+    <string name="ui_error_meeting_not_found">Rapat dengan ID ini tidak ditemukan. Periksa lalu coba lagi.</string>
+    <string name="ui_error_meeting_ended">Rapat ini sudah berakhir.</string>
+    <string name="ui_error_meeting_full">Rapat ini sudah penuh.</string>
+    <string name="ui_error_meeting_locked">Host mengunci rapat ini.</string>
+    <string name="ui_error_password_required">Rapat ini memerlukan kata sandi.</string>
+    <string name="ui_error_password_invalid">Kata sandi rapat salah.</string>
+    <string name="ui_error_join_denied">Host tidak mengizinkan kamu masuk. Kamu bisa minta lagi beberapa menit lagi.</string>
+    <string name="ui_error_removed">Kamu dikeluarkan dari rapat ini.</string>
+    <string name="ui_error_call_unavailable">Panggilan video sedang tidak tersedia. Coba lagi sebentar lagi.</string>
 
     <string name="ui_field_required">Wajib diisi</string>
     <string name="ui_field_invalid_email">Masukkan alamat email yang valid</string>

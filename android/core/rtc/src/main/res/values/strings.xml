@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rtc_channel_name">Ongoing calls</string>
+    <string name="rtc_notification_title">Meetly call in progress</string>
+    <string name="rtc_notification_text">Tap to return to the meeting</string>
+</resources>

@@ -53,17 +53,36 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @Composable
-fun HomeRoute(onOpenProfile: () -> Unit, modifier: Modifier = Modifier, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeRoute(
+    onOpenProfile: () -> Unit,
+    onNewMeeting: () -> Unit,
+    onJoinMeeting: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    HomeScreen(state = state, onOpenProfile = onOpenProfile, modifier = modifier)
+    HomeScreen(
+        state = state,
+        onOpenProfile = onOpenProfile,
+        onNewMeeting = onNewMeeting,
+        onJoinMeeting = onJoinMeeting,
+        modifier = modifier,
+    )
 }
 
 /**
- * Dashboard (reference screen 3) for the signed-in user. Meeting actions arrive with the
- * meetings API (Phase 3); until then they say so instead of pretending.
+ * Dashboard (reference screen 3) for the signed-in user. New Meeting and Join Meeting start
+ * real calls (Phase 4); scheduling, history and the meetings list come later and say so
+ * instead of pretending.
  */
 @Composable
-fun HomeScreen(state: HomeUiState, onOpenProfile: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    state: HomeUiState,
+    onOpenProfile: () -> Unit,
+    onNewMeeting: () -> Unit,
+    onJoinMeeting: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val meetingsLater = stringResource(R.string.home_meetings_coming_soon)
@@ -104,7 +123,7 @@ fun HomeScreen(state: HomeUiState, onOpenProfile: () -> Unit, modifier: Modifier
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { Greeting(state, onOpenProfile) }
-            item { ActionGrid(onAction = showNotAvailable) }
+            item { ActionGrid(onNewMeeting = onNewMeeting, onJoinMeeting = onJoinMeeting, onLater = showNotAvailable) }
             item {
                 SectionHeader(
                     title = stringResource(R.string.home_upcoming),
@@ -165,7 +184,7 @@ private fun Greeting(state: HomeUiState, onOpenProfile: () -> Unit) {
 }
 
 @Composable
-private fun ActionGrid(onAction: () -> Unit) {
+private fun ActionGrid(onNewMeeting: () -> Unit, onJoinMeeting: () -> Unit, onLater: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionTile(
@@ -173,7 +192,7 @@ private fun ActionGrid(onAction: () -> Unit) {
                 subtitle = stringResource(R.string.home_new_meeting_sub),
                 icon = MeetlyIcons.VideocamFilled,
                 accent = MeetlyAccent.Primary,
-                onClick = onAction,
+                onClick = onNewMeeting,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ActionTile(
@@ -181,7 +200,7 @@ private fun ActionGrid(onAction: () -> Unit) {
                 subtitle = stringResource(R.string.home_join_meeting_sub),
                 icon = MeetlyIcons.Add,
                 accent = MeetlyAccent.Success,
-                onClick = onAction,
+                onClick = onJoinMeeting,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -191,7 +210,7 @@ private fun ActionGrid(onAction: () -> Unit) {
                 subtitle = stringResource(R.string.home_schedule_sub),
                 icon = MeetlyIcons.CalendarMonth,
                 accent = MeetlyAccent.Info,
-                onClick = onAction,
+                onClick = onLater,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             ActionTile(
@@ -199,7 +218,7 @@ private fun ActionGrid(onAction: () -> Unit) {
                 subtitle = stringResource(R.string.home_history_sub),
                 icon = MeetlyIcons.History,
                 accent = MeetlyAccent.Primary,
-                onClick = onAction,
+                onClick = onLater,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -222,5 +241,5 @@ private fun timeRange(meeting: UpcomingMeeting, state: HomeUiState, locale: Loca
 @Preview
 @Composable
 private fun HomePreview() {
-    MeetlyTheme { HomeScreen(previewHomeState(), onOpenProfile = {}) }
+    MeetlyTheme { HomeScreen(previewHomeState(), onOpenProfile = {}, onNewMeeting = {}, onJoinMeeting = {}) }
 }

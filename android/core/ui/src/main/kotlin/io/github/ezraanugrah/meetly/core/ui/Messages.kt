@@ -26,6 +26,15 @@ fun AppError.message(): String = when (this) {
     AppError.ReauthenticationRequired -> stringResource(R.string.ui_error_reauthentication)
     AppError.NotConfigured -> stringResource(R.string.ui_error_not_configured)
     is AppError.Unexpected -> stringResource(R.string.ui_error_unexpected)
+    AppError.MeetingNotFound -> stringResource(R.string.ui_error_meeting_not_found)
+    AppError.MeetingEnded -> stringResource(R.string.ui_error_meeting_ended)
+    AppError.MeetingFull -> stringResource(R.string.ui_error_meeting_full)
+    AppError.MeetingLocked -> stringResource(R.string.ui_error_meeting_locked)
+    AppError.PasswordRequired -> stringResource(R.string.ui_error_password_required)
+    AppError.PasswordInvalid -> stringResource(R.string.ui_error_password_invalid)
+    AppError.JoinDenied -> stringResource(R.string.ui_error_join_denied)
+    AppError.RemovedFromMeeting -> stringResource(R.string.ui_error_removed)
+    AppError.CallServiceUnavailable -> stringResource(R.string.ui_error_call_unavailable)
 }
 
 @Composable

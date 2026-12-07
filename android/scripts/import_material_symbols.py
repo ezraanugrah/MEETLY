@@ -22,10 +22,12 @@ OUT = Path(__file__).resolve().parent.parent / "core/designsystem/src/main/res/d
 ICONS: list[tuple[str, bool]] = [
     (n, False)
     for n in [
-        "add", "arrow_back", "calendar_month", "call_end", "chat", "check", "chevron_right",
-        "close", "content_copy", "dark_mode", "event", "group", "help", "history", "home",
+        "add", "arrow_back", "bluetooth", "calendar_month", "call_end", "cameraswitch", "chat", "check",
+        "chevron_right",
+        "close", "content_copy", "dark_mode", "event", "grid_view", "group", "headphones", "help",
+        "history", "home",
         "info", "light_mode", "link", "lock", "logout", "mail", "mic", "mic_off", "more_horiz",
-        "notifications", "palette", "person", "schedule", "screen_share", "search", "send", "settings",
+        "notifications", "palette", "person", "phone_in_talk", "schedule", "screen_share", "search", "send", "settings",
         "share", "shield", "sync", "translate", "videocam", "videocam_off", "visibility",
         "visibility_off", "volume_up", "wifi_off",
     ]

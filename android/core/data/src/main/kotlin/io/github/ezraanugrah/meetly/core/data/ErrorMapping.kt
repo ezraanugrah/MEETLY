@@ -37,6 +37,15 @@ internal fun HttpException.toAppError(json: Json): AppError {
         "FORBIDDEN" ->
             if (problem.reason == "REAUTHENTICATION_REQUIRED") AppError.ReauthenticationRequired else AppError.Forbidden
         "NOT_CONFIGURED" -> AppError.NotConfigured
+        "MEETING_NOT_FOUND" -> AppError.MeetingNotFound
+        "MEETING_ENDED" -> AppError.MeetingEnded
+        "MEETING_FULL" -> AppError.MeetingFull
+        "MEETING_LOCKED" -> AppError.MeetingLocked
+        "PASSWORD_REQUIRED" -> AppError.PasswordRequired
+        "PASSWORD_INVALID" -> AppError.PasswordInvalid
+        "JOIN_DENIED" -> AppError.JoinDenied
+        "REMOVED_FROM_MEETING" -> AppError.RemovedFromMeeting
+        "LIVEKIT_UNAVAILABLE" -> AppError.CallServiceUnavailable
         else -> AppError.Unexpected(problem?.code, code())
     }
 }

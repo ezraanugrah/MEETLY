@@ -9,8 +9,10 @@ import io.github.ezraanugrah.meetly.core.designsystem.R
 object MeetlyIcons {
     val Add = R.drawable.ic_add
     val ArrowBack = R.drawable.ic_arrow_back
+    val Bluetooth = R.drawable.ic_bluetooth
     val CalendarMonth = R.drawable.ic_calendar_month
     val CallEnd = R.drawable.ic_call_end
+    val Cameraswitch = R.drawable.ic_cameraswitch
     val Chat = R.drawable.ic_chat
     val Check = R.drawable.ic_check
     val ChevronRight = R.drawable.ic_chevron_right
@@ -18,7 +20,9 @@ object MeetlyIcons {
     val ContentCopy = R.drawable.ic_content_copy
     val DarkMode = R.drawable.ic_dark_mode
     val Event = R.drawable.ic_event
+    val GridView = R.drawable.ic_grid_view
     val Group = R.drawable.ic_group
+    val Headphones = R.drawable.ic_headphones
     val Help = R.drawable.ic_help
     val History = R.drawable.ic_history
     val Home = R.drawable.ic_home
@@ -38,6 +42,7 @@ object MeetlyIcons {
     val Palette = R.drawable.ic_palette
     val Person = R.drawable.ic_person
     val PersonFilled = R.drawable.ic_person_filled
+    val PhoneInTalk = R.drawable.ic_phone_in_talk
     val Schedule = R.drawable.ic_schedule
     val ScreenShare = R.drawable.ic_screen_share
     val Search = R.drawable.ic_search
